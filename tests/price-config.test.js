@@ -59,15 +59,20 @@ test("числовое поле с интервалами («6–15», «от 50
   assert.deepEqual(parseRange("до 10"), [-Infinity, 10]); assert.equal(parseRange("Ocean"), null); assert.equal(parseRange("12"), null);
 });
 
-test("нет аналогов под сочетание: вместо тупика — цена по всей области с пометкой", () => {
+// spec 028 НАМЕРЕННО отменяет поведение, которое вводила spec 013. Прежде при пустом отборе
+// показывалась цена по ВСЕМ листингам области: это выглядело ответом, но от выбора человека не зависело
+// вовсе — замер на живой нише дал 125 переключений и НИ ОДНОГО сдвига цены, и по-другому быть не могло.
+// Теперь: сначала смягчаем отбор; если смягчать нечего — числа НЕТ, и названо, что не сошлось.
+test("spec 028 · SC-001 — когда смягчать нечего, числа нет и названо, что не сошлось", () => {
   const { config, stats, xray, listings } = build();
   const pc = priceByConfig({ config, stats, xray, listings, choice: { conn: "нет такого", zones: 999 }, inputs: {}, th: { minAnalogs: 5, marginMin: 0.3 } });
-  assert.equal(pc.fallback, "scope", "переключились на всю область");
-  assert.ok(pc.market !== null, "цена есть — иначе вместе с ней исчезала бы и кнопка «подставить в экономику»");
-  assert.match(pc.warn || "", /аналогов не нашлось/);
-  assert.equal(pc.analogs, 12, "в основе — все листинги области");
+  assert.equal(pc.answerState, "none");
+  assert.equal(pc.market, null, "число, которое ни на что не реагирует, не выдаётся за ориентир");
+  assert.equal(pc.analogs, 0, "двенадцать листингов области аналогами не были и не названы ими");
+  assert.equal(pc.missReason, "no_such_combination", "пустых клеток нет — значит такого сочетания на рынке не встречается");
   const ok = priceByConfig({ config, stats, xray, listings, choice: { conn: "BT", zones: 9 }, inputs: {}, th: { minAnalogs: 5, marginMin: 0.3 } });
   assert.equal(ok.fallback, null, "когда аналоги есть, ничего не меняется");
+  assert.equal(ok.relaxed, null);
 });
 
 test("потолок себестоимости согласован с экономикой: при COGS = потолку маржа ПОСЛЕ рекламы ровно минимальная", () => {
@@ -188,4 +193,203 @@ test("spec 024: контрольные значения сосредоточен
   assert.equal(pc.concentration.topPrice, heavy.price, "названа цена самого тяжёлого аналога");
   const tot = xray.asins.filter((a) => pc.analogAsins.includes(a.asin)).reduce((s, a) => s + a.asinRevenue, 0);
   assert.ok(Math.abs(pc.concentration.topShare - heavy.asinRevenue / tot) < 1e-4, "доля округлена до сотых процента — этого хватает для подписи");
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// spec 028 — ВОРОТА SC-003 и пять инвариантов смягчения. Написаны ДО реализации.
+// Правило: когда ни одна ступень не дала группу, отбрасываем САМОЕ РЕДКОЕ из выбранных полей,
+// пока не наберётся ПОЛНОЦЕННАЯ группа (≥ minAnalogs), и называем отброшенные.
+// ─────────────────────────────────────────────────────────────────────────────
+
+test("spec 028 · SC-003 — отбор выполним: группа собирается смягчением и она ПОЛНОЦЕННАЯ", () => {
+  const { config, stats, xray, listings } = build();
+  // «9 зон» есть у девяти листингов, «42 зоны» — ни у кого: прежний код сваливался на всю область
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { conn: "BT", zones: 42 }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.notEqual(pc.fallback, "scope", "цена больше не берётся по всем листингам области");
+  assert.ok(Array.isArray(pc.relaxed) && pc.relaxed.length > 0, "смягчение сработало и названо");
+  assert.ok(pc.analogs >= 5, `группа обязана быть не меньше minAnalogs, получено ${pc.analogs}`);
+  assert.ok(Number.isFinite(pc.market), "цена посчитана по настоящим аналогам");
+  // И-2: останов на полноценной группе, а НЕ на первой непустой. Замер: иначе получался 1 аналог вместо 9,
+  // и лечение ВЫГЛЯДЕЛО сработавшим.
+  assert.ok(pc.analogs !== 1, "группа из одного листинга — не ответ");
+  assert.ok(pc.relaxed.every((r) => typeof r.name === "string" && r.name.length), "отброшенные поля названы по-человечески");
+});
+
+test("spec 028 · И-1 — поле из requireFields НИКОГДА не отбрасывается", () => {
+  const { config, stats, xray, listings } = build();
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { conn: "BT", zones: 42 }, th: { minAnalogs: 5, marginMin: 0.3 }, requireFields: ["zones"] });
+  const dropped = (pc.relaxed || []).map((r) => r.id ?? r.name);
+  assert.ok(!dropped.includes("zones") && !dropped.includes("Зоны"), "ось товарной линейки отброшена быть не может — это вернуло бы дефект spec 025");
+  // Отбрасывать больше нечего: группа не собирается, и число НЕ показывается.
+  assert.equal(pc.market, null, "когда группа не собралась, главного числа нет");
+  assert.equal(pc.answerState, "none");
+});
+
+test("spec 028 · И-3 — группа найдена БЕЗ смягчения → relaxed === null и поведение прежнее", () => {
+  const { config, stats, xray, listings } = build();
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { conn: "BT", zones: 9 }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(pc.relaxed, null, "именно это свойство даёт «21 ниша из 23 бит в бит»");
+  assert.equal(pc.tier, 1);
+  assert.equal(pc.analogs, 6);
+  assert.equal(pc.fallback ?? null, null);
+  assert.equal(pc.answerState, "analogs");
+});
+
+test("spec 028 · И-4 — ветка «аналогов мало» (1…4) не трогается", () => {
+  const { config, stats, xray, listings } = build();
+  // minAnalogs 20 недостижим: прежний код берёт лучшую ступень с ≥3 и пишет «аналогов мало».
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { conn: "BT", zones: 9 }, th: { minAnalogs: 20, marginMin: 0.3 } });
+  assert.equal(pc.relaxed, null, "смягчение запускается ТОЛЬКО при пустой группе");
+  assert.equal(pc.analogs, 6);
+  assert.match(pc.warn || "", /аналогов мало/);
+});
+
+test("spec 028 · И-5 — порядок отбрасывания детерминирован: при равном числе совпадений уходит поле, идущее раньше", () => {
+  // Две характеристики с ОДИНАКОВЫМ числом совпадений: обе встречаются ровно у одного листинга.
+  const sch = { fields: [
+    { id: "a", name: "Альфа", type: "choice", unit: null, options: ["x", "y"], hint: "" },
+    { id: "b", name: "Бета", type: "choice", unit: null, options: ["x", "y"], hint: "" },
+    { id: "c", name: "Гамма", type: "choice", unit: null, options: ["m"], hint: "" },
+  ] };
+  const n = 8, asins = Array.from({ length: n }, (_, i) => asin(i + 1));
+  const xray = { asins: asins.map((a, i) => ({ asin: a, brand: "b", price: 20 + i, asinRevenue: 1000, asinSales: 10 })), flags: {}, columns: {} };
+  const listings = Object.fromEntries(asins.map((a) => [a, { asin: a, fetchedAt: "2026-09-23", title: "t", bullets: [], specs: [], promo: null }]));
+  // «y» по полю a и по полю b стоит ровно у ОДНОГО листинга каждое — это и есть равное число совпадений.
+  // «m» по полю c стоит у пяти: после того как уйдут a и b, группа соберётся ровно на нём.
+  // Ни один листинг не дотягивает до ступени 0,6 по всем трём полям — значит смягчение действительно запустится.
+  const items = asins.map((a, i) => ({ asin: a, values: [
+    { field: "a", value: i === 0 ? "y" : "x", source: "specs" },
+    { field: "b", value: i === 1 ? "y" : "x", source: "specs" },
+    { field: "c", value: i >= 2 && i <= 6 ? "m" : "n", source: "specs" },
+  ] }));
+  const config = { schema: sch, table: mergeExtraction({ schema: sch, items, listings, asins }) };
+  const stats = configStats(config, xray, { th: { numericDistinctMax: 12 } }).whole;
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { a: "y", b: "y", c: "m" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.ok(Array.isArray(pc.relaxed) && pc.relaxed.length, "смягчение сработало");
+  assert.deepEqual(pc.relaxed.map((r) => r.id), ["a", "b"], "при равном числе совпадений первым уходит поле, идущее раньше в схеме");
+  assert.equal(pc.analogs, 5, "группа собралась на оставшемся поле и она полноценная");
+  assert.equal(pc.answerState, "relaxed");
+});
+
+// Группа из пяти листингов, все совпадают с выбором: нужна, чтобы проверить ОПОРНЫЙ листинг.
+// Веса подобраны так, что опорный — НЕ самый тяжёлый и НЕ самый дорогой: ровно та путаница,
+// из-за которой первый замер искал причину не там (по всей таблице самый тяжёлый держит 1–3 %).
+function buildWeighted(weights) {
+  const sch = { fields: [{ id: "k", name: "Класс", type: "choice", unit: null, options: ["one"], hint: "" }] };
+  const prices = [10, 20, 30, 40, 50];
+  const asins = prices.map((_, i) => asin(i + 1));
+  const xray = { asins: prices.map((p, i) => ({ asin: asins[i], brand: "b", price: p, asinRevenue: weights[i], asinSales: 1 })), flags: {}, columns: {} };
+  const listings = Object.fromEntries(asins.map((a) => [a, { asin: a, fetchedAt: "2026-09-23", title: "t", bullets: [], specs: [], promo: null }]));
+  const items = asins.map((a) => ({ asin: a, values: [{ field: "k", value: "one", source: "specs" }] }));
+  const config = { schema: sch, table: mergeExtraction({ schema: sch, items, listings, asins }) };
+  const stats = configStats(config, xray, { th: { numericDistinctMax: 12 } }).whole;
+  return { config, stats, xray, listings };
+}
+
+test("spec 028 · опорный листинг — тот, на котором вес переходит половину, а НЕ самый тяжёлый и НЕ самый дорогой", () => {
+  // вес: самый тяжёлый — САМЫЙ ДЕШЁВЫЙ ($10, вес 40); самый дорогой — $50 (вес 20);
+  // опорный по накопленному весу — $30 (вес 30), и никто не держит больше половины.
+  const { config, stats, xray, listings } = buildWeighted([40, 5, 30, 5, 20]);
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { k: "one" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(pc.analogs, 5);
+  assert.equal(pc.market, 30, "взвешенная медиана стоит на опорном листинге");
+  assert.equal(pc.pinned, null, "никто не держит больше половины веса группы");
+  assert.equal(pc.answerState, "analogs");
+  assert.equal(pc.concentration.topPrice, 10, "самый тяжёлый — это другой листинг, и он $10");
+});
+
+test("spec 028 · pinned — один листинг держит больше половины веса группы и цену держит он", () => {
+  const { config, stats, xray, listings } = buildWeighted([10, 10, 60, 10, 10]);
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { k: "one" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(pc.market, 30);
+  assert.ok(pc.pinned, "состояние названо");
+  assert.equal(pc.pinned.price, 30);
+  assert.ok(pc.pinned.share > 0.5, `доля опорного ${pc.pinned.share}`);
+  assert.equal(pc.answerState, "pinned");
+});
+
+test("spec 028 · plateau — больше половины веса стоит по показанной цене", () => {
+  const sch = { fields: [{ id: "k", name: "Класс", type: "choice", unit: null, options: ["one"], hint: "" }] };
+  const prices = [20, 30, 30, 30, 50]; // три листинга по $30 держат 3/5 веса, но ни один не держит половину
+  const asins = prices.map((_, i) => asin(i + 1));
+  const xray = { asins: prices.map((p, i) => ({ asin: asins[i], brand: "b", price: p, asinRevenue: 20, asinSales: 1 })), flags: {}, columns: {} };
+  const listings = Object.fromEntries(asins.map((a) => [a, { asin: a, fetchedAt: "2026-09-23", title: "t", bullets: [], specs: [], promo: null }]));
+  const items = asins.map((a) => ({ asin: a, values: [{ field: "k", value: "one", source: "specs" }] }));
+  const config = { schema: sch, table: mergeExtraction({ schema: sch, items, listings, asins }) };
+  const stats = configStats(config, xray, { th: { numericDistinctMax: 12 } }).whole;
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { k: "one" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(pc.market, 30);
+  assert.equal(pc.pinned, null, "ни один листинг не держит половину — значит дело не в лидере");
+  assert.ok(pc.plateauShare >= 0.5, `доля веса по цене показа ${pc.plateauShare}`);
+  assert.equal(pc.answerState, "plateau");
+  // «цена не меняется, потому что все аналоги стоят одинаково» и «потому что аналогов нет» — разные ответы
+  assert.notEqual(pc.answerState, "none");
+});
+
+test("spec 028 · missReason различает «данных нет» и «такого сочетания нет»", () => {
+  const sch = { fields: [
+    { id: "a", name: "Альфа", type: "choice", unit: null, options: ["x", "y"], hint: "" },
+    { id: "b", name: "Бета", type: "choice", unit: null, options: ["x", "y"], hint: "" },
+  ] };
+  const mk = (vals) => {
+    const asins = vals.map((_, i) => asin(i + 1));
+    const xray = { asins: asins.map((a, i) => ({ asin: a, brand: "b", price: 20 + i, asinRevenue: 100, asinSales: 1 })), flags: {}, columns: {} };
+    const listings = Object.fromEntries(asins.map((a) => [a, { asin: a, fetchedAt: "2026-09-23", title: "t", bullets: [], specs: [], promo: null }]));
+    const items = vals.map((v, i) => ({ asin: asins[i], values: Object.entries(v).filter(([, x]) => x !== null).map(([field, value]) => ({ field, value, source: "specs" })) }));
+    const config = { schema: sch, table: mergeExtraction({ schema: sch, items, listings, asins }) };
+    return { config, stats: configStats(config, xray, { th: { numericDistinctMax: 12 } }).whole, xray, listings };
+  };
+  // (1) клетки пустые: значения просто не извлеклись
+  const empty = mk(Array.from({ length: 6 }, () => ({ a: null, b: null })));
+  const p1 = priceByConfig({ ...empty, choice: { a: "y", b: "y" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(p1.missReason, "no_data", "пустых клеток больше, чем расхождений — данных нет");
+  // (2) клетки заполнены, но таким сочетанием никто не торгует
+  const full = mk(Array.from({ length: 6 }, () => ({ a: "x", b: "x" })));
+  const p2 = priceByConfig({ ...full, choice: { a: "y", b: "y" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(p2.missReason, "no_such_combination", "пустых клеток нет — значит сочетания на рынке нет");
+});
+
+// И-2 ОТДЕЛЬНОЙ ФИКСТУРОЙ. Прежняя (build) двух правил НЕ РАЗЛИЧАЛА: там первое же отбрасывание
+// сразу давало полноценную группу, и подлог «останавливаться на первой непустой» не ронял ничего.
+// Здесь первое отбрасывание даёт группу из ДВУХ листингов, и только третье — из пяти.
+function buildStaircase() {
+  const sch = { fields: ["f1", "f2", "f3", "f4"].map((id, i) => ({ id, name: "Поле " + (i + 1), type: "choice", unit: null, options: ["x", "y"], hint: "" })) };
+  const n = 7, asins = Array.from({ length: n }, (_, i) => asin(i + 1)); // 0,1 — пара; 2…6 — пятёрка
+  const xray = { asins: asins.map((a, i) => ({ asin: a, brand: "b", price: 20 + i, asinRevenue: 100, asinSales: 1 })), flags: {}, columns: {} };
+  const listings = Object.fromEntries(asins.map((a) => [a, { asin: a, fetchedAt: "2026-09-23", title: "t", bullets: [], specs: [], promo: null }]));
+  const items = asins.map((a, i) => {
+    const pair = i < 2;
+    return { asin: a, values: [
+      { field: "f1", value: pair ? "x" : "y", source: "specs" },
+      { field: "f2", value: pair ? "y" : "x", source: "specs" },
+      { field: "f3", value: pair ? "y" : "x", source: "specs" },
+      { field: "f4", value: "x", source: "specs" },
+    ] };
+  });
+  const config = { schema: sch, table: mergeExtraction({ schema: sch, items, listings, asins }) };
+  return { config, stats: configStats(config, xray, { th: { numericDistinctMax: 12 } }).whole, xray, listings };
+}
+
+test("spec 028 · И-2 — смягчение идёт до ПОЛНОЦЕННОЙ группы, а не до первой непустой", () => {
+  const f = buildStaircase();
+  const pc = priceByConfig({ ...f, choice: { f1: "y", f2: "y", f3: "y", f4: "y" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(pc.answerState, "relaxed");
+  // Остановка на первой непустой дала бы ДВА аналога — и лечение выглядело бы сработавшим.
+  assert.equal(pc.analogs, 5, "группа обязана быть полноценной");
+  assert.equal(pc.relaxed.length, 3, "отброшено три характеристики, а не одна");
+  assert.deepEqual(pc.relaxed.map((r) => r.id), ["f4", "f2", "f3"], "порядок — от самой редкой к менее редкой, при равенстве раньше в схеме");
+});
+
+// Меру цены spec 028 НЕ МЕНЯЕТ — это решение, принятое замером (research D2: простая медиана чинит
+// многое, но переписывает цену в 17 нишах из 23 и ухудшает две отзывчивые). Сторож нужен отдельный:
+// прежние фикстуры симметричны, и на них простая медиана СОВПАДАЕТ со взвешенной — подлог на них
+// не падал вовсе. Здесь вес намеренно перекошен: взвешенная $10, простая $30.
+test("spec 028 · мера остаётся взвешенной медианой, и это проверяется числом", () => {
+  const { config, stats, xray, listings } = buildWeighted([80, 5, 5, 5, 5]);
+  const pc = priceByConfig({ config, stats, xray, listings, choice: { k: "one" }, th: { minAnalogs: 5, marginMin: 0.3 } });
+  assert.equal(pc.analogs, 5);
+  assert.equal(pc.priceMeasure, "weighted-median");
+  assert.equal(pc.market, 10, "взвешенная медиана стоит на листинге с 80 % выручки; простая дала бы $30");
+  assert.equal(pc.entry, 10, "P25 тоже взвешенный");
+  assert.ok(pc.pinned && pc.pinned.price === 10);
 });

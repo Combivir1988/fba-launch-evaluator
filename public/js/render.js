@@ -498,8 +498,37 @@
     const c = pc.concentration;
     if (c) parts.push(`деньги группы сосредоточены: самый тяжёлый аналог держит ${fmtPct(c.topShare)} выручки и стоит ${fmtMoney(c.topPrice, 2)}` +
       (c.top3Count > 1 ? `, ${fmtN(c.top3Count)} самых тяжёлых — ${fmtPct(c.top3Share)}` : ""));
-    if (pc.fallback) parts.push("аналогов под это сочетание не нашлось — цена взята по всем листингам области");
     return parts.join(" · ");
+  }
+  /** spec 028: чем является показанное число и почему оно иногда не двигается.
+   *  Замер по группе аналогов: взвешенная медиана стоит на ОДНОМ листинге — том, где накопленная
+   *  доля выручки переходит половину. Если он один держит больше половины денег группы, состав
+   *  аналогов меняется, а цена нет, и человеку надо это сказать, иначе он крутит списки вхолостую.
+   *  Ни одно из состояний не срабатывает всегда: на живых данных «один лидер» 7 ниш из 23,
+   *  «стоят одинаково» 3, смягчение 2, обычный случай 11 — признак, срабатывающий всегда,
+   *  не различал бы ничего (прецедент spec 024). */
+  function priceState(pc) {
+    if (pc.answerState === "relaxed" && (pc.relaxed || []).length) {
+      const names = pc.relaxed.map((r) => r.name).join(", ");
+      return `<span class="chip warn has-tip" data-tip="Под все выбранные характеристики аналогов не нашлось. Чтобы ориентир был по похожим товарам, а не по всей нише, из отбора убраны самые редкие характеристики — те, что встречаются у считаных листингов.">ориентир собран со смягчением</span> <span class="muted">не учтены: ${esc(names)}${isNum(pc.relaxedOf) ? ` (из ${fmtN(pc.relaxedOf)} характеристик)` : ""}</span>`;
+    }
+    if (pc.answerState === "pinned" && pc.pinned) {
+      return `<span class="chip has-tip" data-tip="Цена — медиана, взвешенная выручкой: она стоит на том листинге, где накопленная доля денег переходит половину. Когда этот листинг один держит больше половины выручки группы, смена характеристики меняет состав аналогов, но не цену.">цену держит один лидер</span> <span class="muted">он даёт ${fmtPct(pc.pinned.share)} выручки группы и стоит ${fmtMoney(pc.pinned.price, 2)} — смена характеристики меняет состав аналогов, но не цену</span>`;
+    }
+    if (pc.answerState === "plateau" && isNum(pc.plateauShare)) {
+      return `<span class="chip has-tip" data-tip="Цена не двигается по честной причине: аналоги стоят одинаково. Это ответ, а не отказ, и путать его со случаем «аналогов нет» нельзя.">все аналоги стоят одинаково</span> <span class="muted">${fmtPct(pc.plateauShare)} выручки группы приходится на ${fmtMoney(pc.market, 2)} — цена не двигается по честной причине</span>`;
+    }
+    return "";
+  }
+  /** spec 028: когда отбор не сошёлся и смягчать нечего — числа нет, и названо, ЧТО не сошлось.
+   *  Два случая различаются: данных нет и такого сочетания на рынке нет — это разные новости. */
+  function priceNoAnalogs(pc) {
+    const why = pc.missReason === "no_data"
+      ? "у листингов ниши не заполнены нужные характеристики — сравнивать не по чему"
+      : pc.missReason === "no_such_combination"
+        ? "таким сочетанием характеристик на рынке никто не торгует"
+        : "";
+    return `Под выбранное сочетание аналогов нет, и смягчить отбор нечем${why ? `: ${why}` : ""}. Цены здесь не будет: число по всей нише ответило бы не на тот вопрос. Поменяйте одно из значений — и ориентир появится.`;
   }
 
   function secPricing(A, R, o) {
@@ -988,18 +1017,19 @@
   function priceBlock(A, R, o) {
     const pc = R.priceConfig; if (!pc) return "";
     const sel = pc.fields.map((f) => `<label class="pf"><span>${esc(f.name)}${f.unit ? ` <small class="muted">${esc(f.unit)}</small>` : ""}</span><select data-price-field="${esc(f.id)}" ${o.static ? "disabled" : ""}><option value="" ${f.value === null ? "selected" : ""}>— не важно —</option>${f.values.map((v) => `<option value="${esc(String(v.value))}" ${f.value !== null && String(v.value) === String(f.value) ? "selected" : ""}>${esc(v.label)}${v.premium ? " ★" : ""}${f.dominant !== null && String(v.value) === String(f.dominant) ? " · доминанта" : ""} · ${fmtPct(v.share)}</option>`).join("")}</select></label>`).join("");
-    const tierTxt = pc.fallback === "scope" ? "аналогов нет — цена по всем листингам области" : pc.tier === null ? "" : pc.tier === 1 ? "совпали все выбранные поля" : `совпало ≥ ${Math.round(pc.tier * 100)} % полей`;
-    const cards = pc.market === null ? `<div class="notice" style="margin-top:.5rem">${esc(pc.warn || "выберите значения полей — и появится цена")}</div>` : `<div class="cards" style="margin-top:.5rem">
+    const tierTxt = pc.answerState === "none" ? "аналогов под это сочетание нет" : pc.tier === null ? "" : pc.tier === 1 ? "совпали все выбранные поля" : `совпало ≥ ${Math.round(pc.tier * 100)} % полей`;
+    const cards = pc.market === null ? `<div class="notice" style="margin-top:.5rem">${esc(pc.answerState === "none" ? priceNoAnalogs(pc) : (pc.warn || "выберите значения полей — и появится цена"))}</div>` : `<div class="cards" style="margin-top:.5rem">
       <div class="card"><h4>Рыночная цена</h4><div class="big">${fmtMoney(pc.market, 2)}</div><div class="muted">${priceWhy(pc)}</div></div>
       <div class="card"><h4>Вход / потолок</h4><div class="big">${fmtMoney(pc.entry, 2)} – ${fmtMoney(pc.ceiling, 2)}</div><div class="muted">P25 — для нового листинга без отзывов · P75 — верх</div></div>
       <div class="card"><h4>С учётом купонов</h4><div class="big">${fmtMoney(pc.marketEff, 2)}</div><div class="muted">${isNum(pc.marketEff) && isNum(pc.market) && pc.marketEff < pc.market - 0.005 ? "аналоги дают купоны — реальная цена ниже тега" : "купонов у аналогов нет (или промо ещё не загружены)"}</div></div>
       ${pc.economicsHidden ? `<div class="card"><h4>Ориентир себестоимости</h4><div class="big">—</div><div class="muted">${HIDDEN_NOTE}</div></div>` : `<div class="card"><h4>Ориентир себестоимости</h4><div class="big">${pc.cogsCeiling > 0 ? "≤ " + fmtMoney(pc.cogsCeiling, 2) : "не сходится"}</div><div class="muted">${pc.cogsCeilingAfterAds
         ? `при марже ${fmtPct(pc.marginMin)} <b>после рекламы</b>: цена − комиссия Amazon − FBA − доставка до склада − реклама${isNum(pc.adCostPerUnit) ? ` ${fmtMoney(pc.adCostPerUnit, 2)}/шт` : ""} − маржа`
         : `ограничивает Gate 1 (маржа ${fmtPct(pc.marginMin)} без рекламы${pc.cogsCeilingCheap ? `, сегмент дешевле ${fmtMoney(pc.cheapPrice)}` : ""}): ${isNum(pc.adCostPerUnit) ? "реклама забирает меньше, чем этот порог" : "реклама не вычтена"}`}${isNum(pc.adCostPerUnit) ? `<br><small>реклама = цена клика ${fmtMoney(pc.cogsCeilingParts.cpc, 2)} ÷ конверсия ${fmtPct(pc.cogsCeilingParts.cvr)} × доля с рекламы ${fmtPct(pc.cogsCeilingParts.ppcShare)}</small>` : ""}${(pc.cogsCeilingMissing || []).length ? `<br><span class="chip warn" title="Эти расходы в расчёте не вычтены, потому что не заданы в панели «Экономика и бюджет» — настоящий потолок ниже">не задано: ${esc(pc.cogsCeilingMissing.join(", "))} — потолок завышен</span>` : ""}${pc.cogsCeiling <= 0 ? `<br><span class="chip fail" title="Даже при нулевой себестоимости маржа не набирается — нужна другая цена, другая реклама или другой товар. Речь о цене аналогов такой же конфигурации; по вашей цене из панели «Экономика» ответ может быть другим — он под полем COGS">при цене аналогов ${fmtMoney(pc.market, 2)} маржа ${fmtPct(pc.marginMin)} недостижима даже при бесплатном товаре: не хватает ${fmtMoney(Math.abs(pc.cogsCeiling), 2)}</span>` : ""}</div></div>`}</div>
-      ${pc.warn ? `<div class="notice" style="margin-top:.4rem">${esc(pc.warn)}</div>` : ""}`;
+      ${priceState(pc) ? `<div class="notice" style="margin-top:.4rem">${priceState(pc)}</div>` : ""}
+      ${pc.warn && pc.answerState !== "relaxed" ? `<div class="notice" style="margin-top:.4rem">${esc(pc.warn)}</div>` : ""}`;
     const contrib = pc.contributions.length ? `<div class="tablewrap" style="margin-top:.6rem"><table><thead><tr><th>Поле</th><th>Ваше значение</th><th>Доминанта</th><th class="num">Средняя цена значения</th><th class="num">Δ цены к доминанте</th></tr></thead><tbody>${pc.contributions.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.value === null || c.value === undefined ? '<span class="muted">— не важно —</span>' : `${c.premium ? "★ " : ""}${esc(c.value)}${c.isDominant ? ' <span class="chip">доминанта</span>' : ""}`}</td><td>${esc(c.dominant ?? "—")}</td><td class="num">${fmtMoney(c.avgPrice, 2)}</td><td class="num">${c.isDominant ? "—" : isNum(c.delta) ? (c.delta >= 0 ? "+" : "−") + fmtMoney(Math.abs(c.delta), 2) : "—"}</td></tr>`).join("")}</tbody></table></div>` : "";
     const band = R.priceBand; const outside = band?.active && isNum(pc.market) && ((band.min !== null && pc.market < band.min) || (band.max !== null && pc.market > band.max));
-    const apply = o.static || !isNum(pc.market) ? "" : `<div class="row noprint" style="margin-top:.5rem;flex-wrap:wrap"><button data-action="price-apply" data-price="${pc.market}">Подставить ${fmtMoney(pc.market, 2)} в экономику</button>${outside ? `<span class="chip warn">вне вашего ценового диапазона ${esc(band.label)}</span>` : ""}${pc.fallback === "scope" ? '<span class="chip warn">это цена по всей области, а не по аналогам</span>' : ""}<span class="muted" style="font-size:.8rem">Ориентир, не формула: бренд и отзывы влияют на цену не меньше конфигурации.</span></div>`;
+    const apply = o.static || !isNum(pc.market) ? "" : `<div class="row noprint" style="margin-top:.5rem;flex-wrap:wrap"><button data-action="price-apply" data-price="${pc.market}">Подставить ${fmtMoney(pc.market, 2)} в экономику</button>${outside ? `<span class="chip warn">вне вашего ценового диапазона ${esc(band.label)}</span>` : ""}${pc.answerState === "relaxed" ? '<span class="chip warn">ориентир собран со смягчением отбора</span>' : ""}<span class="muted" style="font-size:.8rem">Ориентир, не формула: бренд и отзывы влияют на цену не меньше конфигурации.</span></div>`;
     return `<div class="pricebox" style="margin-top:.8rem"><h3>Цена вашей конфигурации</h3><div class="pfgrid">${sel}</div>${cards}${contrib}${apply}</div>`;
   }
   /** Акция со страницы — коротко для узкого столбца; полный текст остаётся подсказкой. */
