@@ -80,3 +80,42 @@ test("FR-028a: обобщение НЕ уходит в AI-вердикт", () =>
       `shared/ai-payload.js упоминает ${w}: решение владельца 2026-12-03 — обобщение идёт в ТЗ и НЕ идёт в AI-вердикт`);
   }
 });
+
+test("СТОРОЖ ПРОВОДКИ: браузер действительно передаёт контекст в buildTzPayload", () => {
+  // Урок spec 029, стоивший $1.31: ядро было исправно, а проводка — дырой, и ни один тест
+  // этого не видел, потому что все звали ядро напрямую. Здесь читается ИСХОДНИК клиента.
+  const app = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const line = app.split(/\r?\n/).find((l) => l.includes("buildTzPayload(S.a"));
+  assert.ok(line, "вызов построения фактов ТЗ пропал");
+  assert.match(line, /buildTzPayload\(S\.a,\s*tzContext\(\)\)/,
+    "факты ТЗ строятся без контекста: обобщение лежало бы в базе и в задание не попадало — ровно вторая дыра spec 029");
+  assert.match(app, /function tzContext\(\)/, "сборщик контекста обязан существовать");
+  assert.ok(!/customersSay|customers_say/.test(app.slice(app.indexOf("function tzContext()"), app.indexOf("function tzContext()") + 1600)),
+    "сводка источника в ТЗ не уходит (D10): связный текст без чисел нечем сверить, это был бы пересказ пересказа");
+});
+
+test("названия признаков уходят в ТЗ ИСХОДНЫЕ английские (D7)", () => {
+  const a = withResults();
+  const p = buildTzPayload(a, CTX);
+  const names = p.reviews.collected.aspects.map((x) => x.name);
+  assert.deepEqual(names, ["Size", "Material"], "в документе для производителя — те имена, которые прислал источник");
+  for (const n of names) {
+    assert.ok(!/[а-яё]/i.test(n),
+      `имя признака «${n}» переведено: перевод — дело экрана, словарь живёт вне shared/ и может меняться, а задание уже ушло производителю`);
+  }
+  // утверждения модели при этом ПО-РУССКИ, и это не противоречие: их писала модель, а не источник
+  assert.match(p.reviews.collected.claims[0].text, /[а-яё]/i);
+});
+
+test("FR-028b: факты называют, по СКОЛЬКИМ отзывам и по КАКОМУ набору оценок посчитаны", () => {
+  const a = withResults();
+  const all = buildTzPayload(a, CTX).reviews.collected;
+  assert.deepEqual(all.basis, { reviews: 162, ratings: [1, 2, 3, 4, 5] },
+    "задание без основания — это мнение: производитель обязан видеть, на чём оно стоит");
+
+  const angry = JSON.parse(JSON.stringify(CTX));
+  angry.reviewsSummary.basis = { reviews: 30, ratings: [1, 2] };
+  const only = buildTzPayload(a, angry).reviews.collected;
+  assert.deepEqual(only.basis.ratings, [1, 2],
+    "задание, написанное по недовольным, обязано говорить это о себе — иначе оно выдаёт себя за картину по товару целиком");
+});

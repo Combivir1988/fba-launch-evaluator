@@ -18,7 +18,22 @@ function dropEmpty(o) {
   return out;
 }
 
-export function buildTzPayload(analysis) {
+/**
+ * Факты для технического задания производителю.
+ *
+ * spec 030: ВТОРОЙ АРГУМЕНТ — КОНТЕКСТ, приём spec 022 (доля возвратов заходит в economics.js
+ * ровно так же). Обобщение собранных отзывов в расчёт НЕ входит и в `analysis` не лежит: оно
+ * живёт в своих таблицах, и строится пейлоад В БРАУЗЕРЕ (public/js/app.js), где обобщение уже
+ * прочитано. Серверной проводки не требуется.
+ *
+ * РЕШЕНИЕ ВЛАДЕЛЬЦА 2026-12-03 (FR-028, вариант A): обобщение идёт в ТЕХНИЧЕСКОЕ ЗАДАНИЕ
+ * и НЕ идёт в AI-вердикт. Вердикт, Критерий 1 и Scorecard не двигаются — это ворота SC-012,
+ * и обе их половины проверяются вместе.
+ *
+ * @param {object} analysis анализ
+ * @param {object} ctx      { reviewsSummary } — обобщение; без него задание строится как раньше
+ */
+export function buildTzPayload(analysis, ctx = {}) {
   const R = analysis?.results || {}; const st = R.config?.whole; const inp = analysis?.inputs || {}; const poe = analysis?.aggregates?.poe;
   const val = (f, v) => ({ value: v.label ?? valueLabel(f, v.value), ...(typeof v.value === "number" ? { number: v.value } : {}), revenueSharePct: pct(v.share), listingSharePct: pct(v.listingShare), listings: v.count, avgPrice: r2(v.avgPrice), premium: Boolean(v.premium) });
   return dropEmpty({
@@ -34,11 +49,25 @@ export function buildTzPayload(analysis) {
       nicheMedian: r2(R.criterion1?.items?.["1b"]?.value ?? null), myPrice: r2(R.effective?.price ?? null),
       segments: (R.priceSegments?.segments || []).map((s) => ({ label: s.label, min: r2(s.min), max: r2(s.max), revenueSharePct: pct(s.weightShare), listingsSharePct: pct(s.itemsShare) })),
     },
-    reviews: poe?.pdr ? {
-      negative: (poe.pdr.negative || []).slice(0, 8).map((t) => ({ topic: t.topic, mentionsPct: r2(t.pct), examples: (t.verbatims || []).slice(0, 2) })),
-      positive: (poe.pdr.positive || []).slice(0, 6).map((t) => ({ topic: t.topic, mentionsPct: r2(t.pct) })),
-      returns: (poe.pdr.returns || []).slice(0, 5).map((t) => ({ topic: t.topic, pct: r2(t.pct) })),
-    } : null,
+    reviews: poe?.pdr || ctx?.reviewsSummary ? dropEmpty({
+      negative: (poe?.pdr?.negative || []).slice(0, 8).map((t) => ({ topic: t.topic, mentionsPct: r2(t.pct), examples: (t.verbatims || []).slice(0, 2) })),
+      positive: (poe?.pdr?.positive || []).slice(0, 6).map((t) => ({ topic: t.topic, mentionsPct: r2(t.pct) })),
+      returns: (poe?.pdr?.returns || []).slice(0, 5).map((t) => ({ topic: t.topic, pct: r2(t.pct) })),
+      // spec 030: НАСТОЯЩИЕ отзывы покупателей рядом с темами POE.
+      // Темы POE — около двадцати однословных ярлыков по ВСЕЙ нише с обрывками цитат по семнадцать
+      // знаков: видно, ПРО ЧТО говорят, и не видно, ЧТО сломалось и у какого товара.
+      // Названия признаков уходят ИСХОДНЫЕ АНГЛИЙСКИЕ (D7): словарь перевода — дело экрана.
+      // CustomersSay НЕ уходит (D10): связный текст без чисел нечем сверить, и это был бы
+      // пересказ пересказа в документе, по которому делают товар.
+      collected: ctx?.reviewsSummary ? dropEmpty({
+        products: ctx.reviewsSummary.products ?? null,
+        aspects: (ctx.reviewsSummary.aspects || []).slice(0, 8).map((a) => ({
+          name: a.name, positivePct: r2(a.positivePct), negativePct: r2(a.negativePct), mentions: a.mentions,
+        })),
+        claims: (ctx.reviewsSummary.claims || []).slice(0, 8).map((c) => ({ text: c.text, support: c.support })),
+        basis: ctx.reviewsSummary.basis || null,
+      }) : null,
+    }) : null,
     regulatory: (R.regulatory?.triggers || []).map((t) => ({ agency: t.agency, kind: t.kind === "claim" ? "обещание в листингах" : "тип товара", title: t.title, meaning: t.meaning })),
     // ВАЖНО: пустые разделы вычищаются ниже (dropEmpty). Пустой массив или null модель пересказывает как
     // «патентный скан не передан (null)» — строка про внутренности приложения вместо требования производителю (2026-10-30).

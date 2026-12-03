@@ -738,6 +738,39 @@ dash.addEventListener("click", (e) => {
 });
 
 /**
+ * ОБОБЩЕНИЕ СОБРАННЫХ ОТЗЫВОВ ДЛЯ ТЕХНИЧЕСКОГО ЗАДАНИЯ (spec 030, FR-028).
+ *
+ * ПРОВОДКА ОКАЗАЛАСЬ ДАРМОВОЙ: факты задания строятся ЗДЕСЬ, В БРАУЗЕРЕ, а обобщение тут
+ * уже прочитано (RV.data из GET /api/reviews). Серверу ничего передавать не нужно, и ключ
+ * операции spec 027 не трогается — он сравнивает для ТЗ только модель.
+ *
+ * Названия признаков уходят ИСХОДНЫЕ АНГЛИЙСКИЕ: словарь перевода — дело экрана, а не документа,
+ * по которому производитель делает товар.
+ */
+function tzContext() {
+  const D = RV.data; if (!D) return {};
+  const niche = D.niche || [];
+  const summaries = D.summaries || [];
+  const insights = D.insights || [];
+  if (!summaries.length && !insights.length) return {};   // отзывов нет — блока нет вовсе (FR-028c)
+  const reviews = (D.digest || []).reduce((a, r) => a + (r.n || 0), 0);
+  const ratings = insights.length ? insights[0].ratings : RV.stars;
+  return {
+    reviewsSummary: {
+      products: summaries.length,
+      aspects: niche.map((a) => ({
+        name: a.nameRaw,
+        positivePct: a.mentions ? a.positive / a.mentions * 100 : null,
+        negativePct: a.mentions ? a.negative / a.mentions * 100 : null,
+        mentions: a.mentions,
+      })),
+      claims: insights.filter((x) => x.kind === "claim").map((x) => ({ text: x.text, support: x.support })),
+      basis: { reviews, ratings },
+    },
+  };
+}
+
+/**
  * РАЗБОР СОБРАННЫХ ТЕКСТОВ МОДЕЛЬЮ (spec 030, US2).
  *
  * Отзывы уже оплачены — платного источника здесь нет, тратится только квота модели.
@@ -914,7 +947,7 @@ async function startConfigTz(resumeJobId = null) {
   S.tzBusy = { text: resumeJobId ? "продолжаю задачу после перезагрузки…" : "запуск…" }; setStage(2); R().update(dash, S.a, renderOpts(), ["tz"]); cfgStatus("#tz-status", S.tzBusy.text);
   try {
     const chosen = modelAi();
-    clearJoined(); const done = await runConfigJob(S.a, "config_tz", "/api/config/tz", { niche: S.a.niche, coreKeyword: S.a.coreKeyword, payload: buildTzPayload(S.a), options: chosen ? { model: chosen } : {} },
+    clearJoined(); const done = await runConfigJob(S.a, "config_tz", "/api/config/tz", { niche: S.a.niche, coreKeyword: S.a.coreKeyword, payload: buildTzPayload(S.a, tzContext()), options: chosen ? { model: chosen } : {} },
       { resumeJobId, onJoined: (j) => showJoined("#config-status", j), onStage: (d) => cfgStatus("#tz-status", d.text || d.stage), onReconnect: (n) => cfgStatus("#tz-status", `связь прервалась — переподключаюсь (${n})…`) });
     C.tz = done.tz; markDirty(); R().update(dash, S.a, renderOpts(), ["tz"]); await persistJobResult("ТЗ");
     const unv = done.tz.rows.filter((r) => r.unverified).length;
