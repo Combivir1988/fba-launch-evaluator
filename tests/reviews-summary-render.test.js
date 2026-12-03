@@ -313,3 +313,29 @@ test("ПОРЯДОК РАЗДЕЛА: сбор СВЕРХУ, его резуль�
   assert.ok(collect < got, "итоги сбора оказались ВЫШЕ самого сбора — человек читает последствие раньше действия");
   assert.ok(got < said, "счётная картина идёт раньше смыслового обобщения: сначала сколько, потом о чём");
 });
+
+test("НА ЭКРАНЕ ДВЕ ДОЛИ, И СКАЗАНО, ЧТО СЧИТАЕТ КАЖДАЯ", () => {
+  // Правка владельца 2026-12-03: «доля незадоволених повинна бути від загальної кількості
+  // незадоволених, а то 43 відсотка, це по факту всього 3». Одной доли мало: таблица сравнивает
+  // строки между собой, а прежнее число сравнивало строку саму с собой.
+  const el = draw({
+    reviewsData: { ...DATA, niche: [
+      { nameRaw: "Effectiveness", mentions: 159, positive: 118, negative: 41, cards: 2, badShare: 41 / 159, complaintShare: 41 / 72 },
+      { nameRaw: "Leakage", mentions: 7, positive: 4, negative: 3, cards: 1, badShare: 3 / 7, complaintShare: 3 / 72 },
+    ] },
+  });
+  const html = el.innerHTML;
+  assert.ok(html.includes("Доля всех жалоб"), "столбец «доля всех жалоб» обязан быть на экране");
+  assert.ok(html.includes("Ругают, % упоминаний"),
+    "вторая доля обязана называть свой знаменатель: без этого два процента в одной строке читаются как одно число");
+  assert.ok(!/>Доля недовольных</.test(html),
+    "прежнее имя столбца не имеет права остаться: оно не говорит, от чего считается доля");
+
+  const rows = [...el.querySelectorAll("table")].flatMap((t) => [...t.querySelectorAll("tbody tr")])
+    .filter((tr) => /Эффективность|Протечки/.test(tr.textContent));
+  assert.equal(rows.length, 2, "обе строки обязаны быть нарисованы");
+  assert.match(rows[0].textContent, /Эффективность/, "наверху — то, на что пришлось больше всего жалоб");
+  const cells = [...rows[0].querySelectorAll("td")].map((td) => td.textContent.trim());
+  assert.ok(cells.includes("57 %"), "доля всех жалоб у «Эффективности» — 57 %, а не 26 %: " + cells.join(" | "));
+  assert.ok(cells.includes("26 %"), "и рядом остаётся доля недовольных внутри признака: " + cells.join(" | "));
+});

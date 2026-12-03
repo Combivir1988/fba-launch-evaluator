@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseAspect, aspectSkipReason, aspectsOf, nicheAspects, dedupeReviews, dupeCount } from "../shared/reviews-aspects.js";
+import { parseAspect, aspectSkipReason, aspectsOf, nicheAspects, dedupeReviews, dupeCount, rollUp } from "../shared/reviews-aspects.js";
 
 const SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/reviews-sample.json", import.meta.url), "utf8"));
 
@@ -88,4 +88,37 @@ test("ДЕДУПЛИКАЦИЯ (И-14): на образце 90 записей �
 
 test("ДЕДУПЛИКАЦИЯ: запись без опознавателя не проходит вовсе", () => {
   assert.equal(dedupeReviews([{ id: "a" }, { id: "" }, { id: null }, {}]).length, 1);
+});
+
+test("ДОЛЯ СЧИТАЕТСЯ ОТ ВСЕХ ЖАЛОБ НИШИ, И ПО НЕЙ ЖЕ ПОРЯДОК", () => {
+  // ЖИВОЙ СЛУЧАЙ 2026-12-03, найден владельцем на экране: «доля незадоволених повинна бути від
+  // загальної кількості незадоволених, а то 43 відсотка, це по факту всього 3».
+  // Наверху таблицы стояли «Протечки» — 43 % недовольных и ТРИ жалобы, — а «Эффективность»
+  // с её 26 % и СОРОКА ОДНОЙ жалобой стояла четвёртой. Знаменатели были разные (упоминания
+  // своего признака), то есть числа соседних строк сравнивать было нельзя, а таблица именно
+  // сравнением строк и занята. Числа ниже — с живого прода, жалоб всего 72.
+  const niche = rollUp([[
+    { nameRaw: "Leakage", mentions: 7, positive: 4, negative: 3 },
+    { nameRaw: "Effectiveness", mentions: 159, positive: 118, negative: 41 },
+    { nameRaw: "Drainage cleaning", mentions: 38, positive: 25, negative: 13 },
+    { nameRaw: "Value for money", mentions: 40, positive: 31, negative: 9 },
+    { nameRaw: "Odorless", mentions: 10, positive: 8, negative: 2 },
+    { nameRaw: "Scent", mentions: 7, positive: 5, negative: 2 },
+    { nameRaw: "Drainage", mentions: 12, positive: 11, negative: 1 },
+    { nameRaw: "Compatibility", mentions: 9, positive: 8, negative: 1 },
+    { nameRaw: "Ease of use", mentions: 21, positive: 21, negative: 0 },
+  ]]);
+  assert.equal(niche[0].nameRaw, "Effectiveness",
+    "наверху обязан стоять признак, на который пришлось больше всего жалоб, а не самый проблемный из редких");
+  assert.equal(Math.round(niche[0].complaintShare * 100), 57, "41 жалоба из 72 — это 57 % всех жалоб");
+  const leak = niche.find((x) => x.nameRaw === "Leakage");
+  assert.equal(Math.round(leak.complaintShare * 100), 4, "три жалобы из 72 — это 4 %, а не 43 %");
+  assert.equal(Math.round(leak.badShare * 100), 43,
+    "доля недовольных ВНУТРИ признака не выбрасывается: она отвечает на другой вопрос и остаётся рядом");
+  assert.ok(niche.indexOf(leak) > 2, "признак с тремя жалобами обязан уйти из начала таблицы");
+  assert.equal(niche.at(-1).nameRaw, "Ease of use", "признак без единой жалобы — в конце");
+
+  // ЗНАМЕНАТЕЛЬ ОДИН НА ВСЮ ТАБЛИЦУ — это и делает строки сравнимыми.
+  const sum = niche.reduce((a, x) => a + x.complaintShare, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-9, "доли всех признаков обязаны давать ровно единицу: иначе знаменатель не общий");
 });
