@@ -657,8 +657,53 @@
       ${P.busy ? `<div class="notice" id="reviews-status" style="margin-top:.4rem"><span class="chip pending">идёт</span> ${esc(P.busy.text || "сбор отзывов…")}</div>` : ""}</div>`;
   }
 
+  /** ЧТО СОБРАНО — ТОЛЬКО ОБОБЩЁННО. Без этого блока вся платная операция бессмысленна:
+   *  деньги списаны, а показать нечего — ровно это хозяин и увидел 2026-12-03.
+   *  Сами тексты сюда НЕ едут: сервер отдаёт счётную картину, и это требование хозяина,
+   *  а не удобство. Смысловое обобщение (о чём именно говорят) — второй выпуск, и пока
+   *  его нет, блок обязан говорить это прямо, а не делать вид, что вопрос закрыт.
+   *  В снимок (публичная ссылка, выгруженный HTML) блок не попадает вовсе. */
+  function reviewsDigestBlock(o) {
+    const D = o.reviewsData; if (!D || o.static) return "";
+    const rows = D.digest || [];
+    const fetches = (D.summary && D.summary.fetches) || [];
+    if (!rows.length && !fetches.length) return "";
+    const last = fetches[0];
+    const when = last && (last.finished_at || last.started_at);
+    const spent = last && last.actual_usd !== null && last.actual_usd !== undefined
+      ? ` \u00b7 списано $${Number(last.actual_usd).toFixed(2)}` : "";
+    const head = `<h3 style="margin-top:1rem">Собранные отзывы</h3>`;
+    if (!rows.length) {
+      const why = last && last.fail_reason ? `: ${esc(last.fail_reason)}` : "";
+      return `${head}<div class="notice">Прогон ${last && last.status === "failed" ? "не удался" : "прошёл"}, но ни одного отзыва не сохранилось${why}.${when ? ` Последний сбор ${esc(String(when).slice(0, 10))}${spent}.` : ""}</div>`;
+    }
+    const total = rows.reduce((a, r) => a + r.n, 0);
+    const text = rows.reduce((a, r) => a + r.with_text, 0);
+    const ver = rows.reduce((a, r) => a + r.verified, 0);
+    const avg = rows.reduce((a, r) => a + r.avg_rating * r.n, 0) / total;
+    const low = rows.reduce((a, r) => a + r.r1 + r.r2, 0);
+    const stars = (r) => [[5, r.r5], [4, r.r4], [3, r.r3], [2, r.r2], [1, r.r1]]
+      .filter(([, n]) => n > 0).map(([s, n]) => `${s}\u2605 ${fmtN(n)}`).join(" \u00b7 ");
+    const li = (r) => `<tr><td><a href="https://www.amazon.com/dp/${esc(r.asin)}" target="_blank" rel="noopener">${esc(r.asin)}</a>
+        <br><small class="muted">с текстом ${fmtN(r.with_text)} \u00b7 подтверждённых покупок ${fmtN(r.verified)}</small></td>
+      <td class="num">${fmtN(r.n)}</td>
+      <td class="num">${r.avg_rating === null ? "—" : fmtN(r.avg_rating, 2)}</td>
+      <td><small>${stars(r) || "—"}</small></td>
+      <td><small class="muted">${r.first_at ? esc(r.first_at) + " \u2014 " + esc(r.last_at) : "—"}</small></td></tr>`;
+    return `${head}
+      <div class="cards"><div class="card"><h4>Собрано отзывов</h4><div class="big">${fmtN(total)}</div>
+        <div class="muted">по ${fmtN(rows.length)} товарам${when ? ` \u00b7 последний сбор ${esc(String(when).slice(0, 10))}` : ""}${spent}</div></div>
+        <div class="card has-tip" data-tip="Средняя по собранным отзывам, а не по всем оценкам товара: платим мы только за отзывы с текстом, и считаем по тому, что получили."><h4>Средняя оценка собранного</h4><div class="big">${fmtN(avg, 2)}</div>
+        <div class="muted">недовольных (1\u2605 и 2\u2605) ${fmtN(low)} \u00b7 ${fmtN(total ? low / total * 100 : 0, 1)} %</div></div>
+        <div class="card"><h4>С текстом</h4><div class="big">${fmtN(text)}</div>
+        <div class="muted">подтверждённых покупок ${fmtN(ver)}</div></div></div>
+      <div class="tablewrap" style="max-height:24rem;overflow:auto;margin-top:.6rem"><table><thead><tr><th>Товар</th><th class="num">Собрано</th><th class="num">Средняя</th><th>Оценки</th><th>Период</th></tr></thead>
+        <tbody>${rows.map(li).join("")}</tbody></table></div>
+      <p class="muted" style="font-size:.8rem">Показана счётная картина. Сами тексты отзывов лежат на сервере и в отчёт не едут — ни в публичную ссылку, ни в скачанный HTML. Разбор того, о чём именно пишут покупатели, в этот выпуск не входит: пока о содержании говорят только темы POE выше.</p>`;
+  }
+
   function secReviews(A, R, o = {}) {
-    const pick = reviewsPickBlock(o);
+    const pick = reviewsDigestBlock(o) + reviewsPickBlock(o);
     const p = A.aggregates?.poe?.pdr; if (!p || (!p.negative.length && !p.positive.length)) return pick;
     const li = (t) => `<tr><td>${esc(t.topic)}</td><td class="num">${fmtN(t.pct, 1)} %</td><td class="muted"><small>${t.verbatims.map(esc).join(" · ")}</small></td></tr>`;
     return `<h2>Тональность отзывов (POE) <span class="chip fail">негатив</span><span class="chip ok">позитив</span></h2>

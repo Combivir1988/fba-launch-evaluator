@@ -27,7 +27,7 @@ const modelPatents = () => (S.models.includes(S.modelPatents) ? S.modelPatents :
 // ---------- spec 029: выбор товаров для сбора отзывов ----------
 // Состояние ВЫБОРА живёт в браузере, а не в анализе: это не часть отчёта, а управление платной
 // операцией. В публичную ссылку и автономный HTML блок не едет вовсе.
-const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null, busy: null };
+const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null, busy: null, data: null, loadedFor: null };
 
 function reviewsPick() {
   const asins = (S.a?.aggregates?.xray?.asins || S.a?.aggregates?.whole?.xray?.asins || []).filter((x) => x?.asin);
@@ -48,7 +48,7 @@ function reviewsPick() {
   };
 }
 
-const renderOpts = () => ({ static: false, reviewsPick: reviewsPick(), models: S.models, selectedModel: modelAi(), selectedPatentModel: modelPatents(), aiRunning: S.aiBusy, patentsRunning: S.patBusy, configRunning: S.cfgBusy || null, tzRunning: S.tzBusy || null, scrapfly: S.scrapfly, stage: S.stage, onStage: (n) => { S.stage = n; try { localStorage.setItem("fba_stage", String(n)); } catch {} } });
+const renderOpts = () => ({ static: false, reviewsPick: reviewsPick(), reviewsData: RV.data, models: S.models, selectedModel: modelAi(), selectedPatentModel: modelPatents(), aiRunning: S.aiBusy, patentsRunning: S.patBusy, configRunning: S.cfgBusy || null, tzRunning: S.tzBusy || null, scrapfly: S.scrapfly, stage: S.stage, onStage: (n) => { S.stage = n; try { localStorage.setItem("fba_stage", String(n)); } catch {} } });
 const dash = $("#dashboard");
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const toast = (msg, ms = 3200) => { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms); };
@@ -288,7 +288,27 @@ function markDirty() { S.dirty = true; if (S.a.ai && !S.a.ai.staleSince) S.a.ai.
 
 // ---------- compute / render ----------
 function recompute() { S.a.results = compute(S.a); S.a.status = S.a.ai ? "ai_done" : "computed"; S.a.updatedAt = new Date().toISOString(); }
-function renderAll() { recompute(); R().render(dash, S.a, renderOpts()); syncForm(); renderBandPanel(); renderCvrHint(); renderCogsHint(); autosave(); }
+/** Что уже собрано — ТОЛЬКО ОБОБЩЁННО. Считает база, тексты отзывов сюда не приходят вовсе.
+ *  Запрос читает СВОЮ базу и не стоит ни цента: к платному источнику он не обращается.
+ *  Ключ `loadedFor` обязателен: секция перерисовывается на каждой галочке, и запрос без него
+ *  уходил бы по кругу. */
+async function loadReviewsData(force = false) {
+  const a = S.a; if (!a) return;
+  const asins = (a.aggregates?.xray?.asins || a.aggregates?.whole?.xray?.asins || []).map((x) => x?.asin).filter(Boolean);
+  if (!asins.length) return;
+  const key = (a.id || "-") + ":" + asins.length;
+  if (!force && RV.loadedFor === key) return;
+  RV.loadedFor = key;
+  try {
+    const q = "analysisId=" + encodeURIComponent(a.id || "") + "&market=US&asins=" + encodeURIComponent(asins.slice(0, 400).join(","));
+    const r = await fetch("/api/reviews?" + q, { headers: { "x-requested-with": "fba" } });
+    if (!r.ok) return;
+    RV.data = await r.json();
+    redrawReviewsPick();
+  } catch { /* раздел обязан работать и без собранных отзывов */ }
+}
+
+function renderAll() { recompute(); R().render(dash, S.a, renderOpts()); syncForm(); renderBandPanel(); renderCvrHint(); renderCogsHint(); autosave(); loadReviewsData(); }
 // Вкладки «Этап 1 / Этап 2» рисует render.js внутри дашборда; приложение лишь помнит выбор.
 try { const st = Number(localStorage.getItem("fba_stage")); S.stage = st === 2 || st === 3 ? st : 1; } catch { S.stage = 1; }
 const setStage = (n) => R().setStage(dash, S.a, n);
@@ -731,6 +751,7 @@ async function startReviewsCollect() {
     if (done && done.nothingToPay) { toast("Всё выбранное уже собрано и ещё свежо — платить не за что", 6000); return; }
     toast("Собрано " + done.collected + " отзывов" + (done.actualUsd !== null && done.actualUsd !== undefined ? " \u00b7 списано $" + Number(done.actualUsd).toFixed(2) + " при оценке $" + sum : ""), 9000);
     renderAll();
+    await loadReviewsData(true);                    // собранное обязано появиться на экране сразу
   } catch (err) { toast("Сбор отзывов не удался: " + err.message, 8000); }
   finally { RV.busy = null; redrawReviewsPick(); }
 }

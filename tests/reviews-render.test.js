@@ -199,3 +199,72 @@ test("обработчики хода передаются в запуск сб�
   }
   assert.match(body, /RV\.busy = null/, "и по завершении состояние снимается, иначе кнопка останется заблокированной навсегда");
 });
+
+
+// ---------- Что собрано: ТОЛЬКО ОБОБЩЁННО (решение хозяина 2026-12-03) ----------
+
+const digestRow = (a, n, avg, extra = {}) => ({
+  asin: a, n, avg_rating: avg, r5: n - 3, r4: 2, r3: 1, r2: 0, r1: 0,
+  verified: n - 1, with_text: n, first_at: "2026-01-04", last_at: "2026-11-30", ...extra,
+});
+
+function drawWith(opts) {
+  const dom = new JSDOM(`<!doctype html><html><body><div id="d"></div></body></html>`, { pretendToBeVisual: true, runScripts: "outside-only" });
+  const w = dom.window; w.matchMedia = () => ({ matches: false }); w.HTMLCanvasElement.prototype.getContext = () => ({});
+  class Chart { constructor() {} destroy() {} } Chart.defaults = { color: "", borderColor: "", font: {}, plugins: { legend: { labels: {} } } }; w.Chart = Chart;
+  w.eval(RENDER);
+  const a = entryFixture(); a.results = compute(a);
+  const el = w.document.getElementById("d");
+  w.FBARender.render(el, a, { static: false, reviewsPick: pickFor(), ...opts });
+  return el.querySelector("#sec-reviews") || el;
+}
+
+const fetchRow = (extra = {}) => ({
+  id: "f1", status: "done", fail_reason: null, actual_usd: "0.57",
+  started_at: "2026-12-03T10:00:00.000Z", finished_at: "2026-12-03T10:04:00.000Z", ...extra,
+});
+
+test("собранное видно на экране — сколько, какие оценки, за какой срок", () => {
+  const el = drawWith({ reviewsData: { summary: { fetches: [fetchRow()], items: [] }, digest: [digestRow(asin(1), 60, 4.35), digestRow(asin(3), 30, 3.1)] } });
+  const txt = el.textContent;
+  assert.match(txt, /Собранные отзывы/, "раздел назван");
+  assert.match(txt, /90/, "общее число собранных отзывов названо");
+  assert.match(txt, /2 товар/, "и по скольким товарам");
+  assert.match(txt, /0[.,]57/, "фактический расход назван — иначе непонятно, во что обошлось");
+  assert.ok(el.textContent.includes(asin(1)) && el.textContent.includes(asin(3)), "каждый товар показан отдельной строкой");
+});
+
+/** Главное требование хозяина: наружу идёт ОБОБЩЕНИЕ, а не тексты. Проверяется тем,
+ *  что разметка не содержит ни одного поля с текстом отзыва, даже если его подсунуть. */
+test("тексты отзывов на экран не выводятся вовсе", () => {
+  const el = drawWith({ reviewsData: {
+    summary: { fetches: [fetchRow()], items: [] },
+    digest: [{ ...digestRow(asin(1), 10, 4.0), body: "СЕКРЕТНЫЙ ТЕКСТ ОТЗЫВА", title: "ЗАГОЛОВОК ОТЗЫВА" }],
+    reviews: [{ asin: asin(1), body: "ВТОРОЙ СЕКРЕТНЫЙ ТЕКСТ", title: "ВТОРОЙ ЗАГОЛОВОК" }],
+  } });
+  for (const bad of ["СЕКРЕТНЫЙ ТЕКСТ ОТЗЫВА", "ЗАГОЛОВОК ОТЗЫВА", "ВТОРОЙ СЕКРЕТНЫЙ ТЕКСТ"]) {
+    assert.ok(!el.innerHTML.includes(bad), `текст отзыва «${bad}» не должен попадать в разметку: выводим только обобщённую информацию`);
+  }
+  assert.match(el.textContent, /Собрано отзывов/, "при этом счётная картина показана");
+});
+
+test("SC-003 — в снимок (публичная ссылка, скачанный HTML) собранное не едет", () => {
+  const el = drawWith({ static: true, reviewsPick: null, reviewsData: { summary: { fetches: [fetchRow()], items: [] }, digest: [digestRow(asin(1), 60, 4.35)] } });
+  assert.ok(!el.textContent.includes("Собранные отзывы"), "раздела собранного в снимке нет");
+  assert.ok(!el.textContent.includes(asin(1)) || !el.textContent.includes("Собрано отзывов"), "и ни одной его цифры");
+});
+
+test("прогон прошёл, а отзывов ноль — сказано прямо, а не показано пусто", () => {
+  const el = drawWith({ reviewsData: { summary: { fetches: [fetchRow({ status: "failed", fail_reason: "источник вернул ошибку" })], items: [] }, digest: [] } });
+  assert.match(el.textContent, /ни одного отзыва не сохранилось/, "молчать здесь нельзя: человек заплатил");
+  assert.match(el.textContent, /источник вернул ошибку/, "и причина названа");
+});
+
+test("обобщение считает база, а не браузер — наружу идут счётные поля", () => {
+  const SRV = readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
+  const from = SRV.indexOf('app.get("/api/reviews"');
+  assert.ok(from > 0, "маршрут обобщения на месте");
+  const body = SRV.slice(from, from + 1200);
+  assert.ok(body.includes("reviewsStore.digest("), "маршрут отдаёт обобщение");
+  assert.ok(!body.includes("byAsins"), "и не отдаёт тексты отзывов наружу");
+});

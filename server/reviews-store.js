@@ -111,5 +111,30 @@ export function createReviewsStore(db) {
     return { fetches: f.rows, items: items.rows };
   };
 
-  return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, summary };
+  /** ОБОБЩЁННАЯ КАРТИНА ПО КАЖДОМУ ТОВАРУ. Считает БАЗА, а не браузер, и это не оптимизация:
+   *  так тексты отзывов вообще не покидают сервер. Решение хозяина 2026-12-03 — «выводить нужно
+   *  только обобщённую информацию»: смысловое обобщение (о чём говорят) — второй выпуск,
+   *  а счётная картина (сколько, какие оценки, за какой срок) доступна уже сейчас и бесплатно. */
+  const digest = async (asins, market) => {
+    if (!asins.length) return [];
+    const r = await db.query(
+      `SELECT asin,
+              count(*)::int AS n,
+              round(avg(rating), 2)::float8 AS avg_rating,
+              count(*) FILTER (WHERE rating >= 4.5)::int AS r5,
+              count(*) FILTER (WHERE rating >= 3.5 AND rating < 4.5)::int AS r4,
+              count(*) FILTER (WHERE rating >= 2.5 AND rating < 3.5)::int AS r3,
+              count(*) FILTER (WHERE rating >= 1.5 AND rating < 2.5)::int AS r2,
+              count(*) FILTER (WHERE rating < 1.5)::int AS r1,
+              count(*) FILTER (WHERE verified)::int AS verified,
+              count(*) FILTER (WHERE body IS NOT NULL AND body <> '')::int AS with_text,
+              min(posted_on)::text AS first_at, max(posted_on)::text AS last_at
+         FROM review WHERE market = $1 AND asin = ANY($2)
+        GROUP BY asin ORDER BY n DESC`,
+      [market, asins],
+    );
+    return r.rows;
+  };
+
+  return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, digest, summary };
 }

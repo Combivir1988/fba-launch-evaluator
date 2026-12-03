@@ -19,6 +19,7 @@ import { analyzeStream, configFromEnv } from "./claude.js";
 import { patentScanStream } from "./patents.js";
 import { schemaStream, extractStream, tzStream, promoStream } from "./config-jobs.js";
 import { reviewsStream } from "./reviews.js";
+import { createReviewsStore } from "./reviews-store.js";
 import { buildTzDocx, tzFileName } from "./tz-docx.js";
 import { buildPatentsDocx, patentsFileName } from "./patents-docx.js";
 import { startJob, getJob, subscribe, cancelJob, runningCount } from "./jobs.js";
@@ -42,6 +43,7 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   const shares = deps.shares || createShares(db, analyses, { publicUrl: cfg.publicUrl, ...(deps.sharesOpts || {}) });
   const stats = deps.stats || createStats(db, deps.statsOpts || {});
   const ideasStore = deps.ideasStore || createIdeasStore(db);
+  const reviewsStore = deps.reviewsStore || createReviewsStore(db);
   const ideas = deps.ideas || createIdeas(db, ideasStore, { getCap: appSettings.getIdeasCap, cfg, ...(deps.ideasOpts || {}) });
   const app = express();
   app.locals.sessions = sessions; app.locals.users = users; app.locals.analyses = analyses; app.locals.shares = shares; app.locals.stats = stats; app.locals.ideas = ideas;
@@ -342,12 +344,28 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   // Поэтому операция входит в реестр (ключ по виду и анализу), и два человека на одном анализе
   // присоединяются к одному прогону вместо того, чтобы оплатить два.
   const reviewsReady = (req, res, next) => (cfg.mock || cfg.reviewsKey ? next() : res.status(400).json({ error: "bad_request", message: "Сбор отзывов не настроен: задайте ключ источника на сервере" }));
+  /** Что УЖЕ собрано — ТОЛЬКО ОБОБЩЁННО. Наружу уходят счётные величины (сколько отзывов,
+   *  какие оценки, за какой срок), а тексты остаются на сервере: так решил хозяин 2026-12-03,
+   *  и заодно это снимает вопрос о весе ответа. Отзывы живут отдельно от анализа, поэтому
+   *  в публичную ссылку и выгруженный HTML они не попадают по построению (SC-003). Вход обязателен. */
+  app.get("/api/reviews", authed, async (req, res) => {
+    const analysisId = String(req.query.analysisId || "").trim() || null;
+    const market = String(req.query.market || "US").toUpperCase();
+    const asins = String(req.query.asins || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 400);
+    try {
+      const [summary, digest] = await Promise.all([
+        analysisId ? reviewsStore.summary(analysisId) : Promise.resolve(null),
+        asins.length ? reviewsStore.digest(asins, market) : Promise.resolve([]),
+      ]);
+      res.set("Cache-Control", "no-store").json({ summary, digest });
+    } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
+  });
   app.post("/api/reviews/collect", authed, limiter, reviewsReady, jsonBig, (req, res) => {
     const body = req.body || {};
     if (!Array.isArray(body.asins) || !body.asins.length) return res.status(400).json({ error: "bad_request", message: "asins обязательны" });
     if (!Array.isArray(body.selected) || !body.selected.length) return res.status(400).json({ error: "bad_request", message: "ничего не выбрано" });
     if (body.confirmed !== true) return res.status(400).json({ error: "not_confirmed", message: "Сбор платный: нужно подтверждение" });
-    const started = startJob("reviews", (signal) => reviewsStream(body, cfg, { signal }), { niche: String(body.niche || "").slice(0, 60), userId: req.user.id, userName: req.user.name }, { key: keyOf("reviews", body, req), params: paramsOf("reviews", body) });
+    const started = startJob("reviews", (signal) => reviewsStream({ ...body, userId: req.user.id }, cfg, { signal, store: reviewsStore }), { niche: String(body.niche || "").slice(0, 60), userId: req.user.id, userName: req.user.name }, { key: keyOf("reviews", body, req), params: paramsOf("reviews", body) });
     const job = started.job;
     if (!started.joined) log("info", "reviews job start", { id: job.id, user: req.user.login, cards: body.cards?.length ?? 0, cap: body.cap, market: body.market });
     return launched(res, req, "reviews", body, started);

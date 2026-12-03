@@ -4,6 +4,7 @@
 // но сами тексты и марки заменены: чужие отзывы незачем класть в публичный репозиторий.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { collect, buildInput } from "../server/reviews.js";
 import { parseReviews, personalLeaks, textShareFrom } from "../shared/reviews-parse.js";
 
@@ -122,4 +123,21 @@ test("свежесобранное не оплачивается повторн�
   assert.equal(calls, 0, "всё выбранное уже собрано и свежо — платить не за что");
   assert.equal(r.nothingToPay, true);
   assert.equal(r.cached, 1);
+});
+
+
+/** СТОРОЖ, НАПИСАННЫЙ НА СОБСТВЕННУЮ ОШИБКУ 2026-12-03, И ОНА СТОИЛА ДЕНЕГ.
+ *  `reviewsStream` принимает хранилище третьим аргументом и при его отсутствии МОЛЧА
+ *  ничего не сохраняет: `const store = deps.store || null`. В маршруте хранилище не передали —
+ *  живой сбор прошёл, $1.31 списались, в базе осталось НОЛЬ строк, и ни один тест этого не поймал,
+ *  потому что все тесты зовут collect() напрямую и подсовывают хранилище сами.
+ *  Тест читает проводку, а не поведение, и это сознательно: поведение здесь проверяется
+ *  только настоящей базой, а дыра была именно в одной строке маршрута. */
+test("маршрут сбора передаёт хранилище — иначе собранное пропадает молча", () => {
+  const SRV = readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
+  const i = SRV.indexOf("reviewsStream(");
+  assert.ok(i > 0, "запуск сбора на месте");
+  const call = SRV.slice(i, i + 400);
+  assert.ok(/store:\s*reviewsStore/.test(call), "в reviewsStream обязано уходить store: reviewsStore — без него собранное никуда не записывается");
+  assert.ok(SRV.includes("createReviewsStore"), "и само хранилище обязано быть создано");
 });
