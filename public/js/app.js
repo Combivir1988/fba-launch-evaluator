@@ -7,7 +7,7 @@ import { toNum } from "/shared/num.js";
 import { mergePoe, upsertPoePart, poePartKey } from "/shared/merge-poe.js";
 import { detectAndParse } from "./files.js";
 import { history, localHistory } from "./history.js";
-import { runAi, runPatentScan, runConfigJob, runReviewsJob, pendingJob } from "./ai.js";
+import { runAi, runPatentScan, runConfigJob, runReviewsJob, runReviewsDigest, pendingJob } from "./ai.js";
 import { joinedNote } from "./joined-note.js";
 import { configScope, topForSchema, freshListings } from "/shared/config-scope.js";
 import { families as reviewFamilies, recommend as reviewRecommend, estimate as reviewEstimate, payableOf as reviewPayable } from "/shared/reviews-pick.js";
@@ -731,9 +731,38 @@ dash.addEventListener("change", (e) => {
 });
 dash.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="reviews-collect"]')) return startReviewsCollect();
+  const dig = e.target.closest('[data-action="reviews-digest"]');
+  if (dig) return startReviewsDigest(dig.dataset.family, dig);
   const open = e.target.closest(".rv-open");
   if (open) return toggleReviewTexts(open);
 });
+
+/**
+ * РАЗБОР СОБРАННЫХ ТЕКСТОВ МОДЕЛЬЮ (spec 030, US2).
+ *
+ * Отзывы уже оплачены — платного источника здесь нет, тратится только квота модели.
+ * Неудача НИЧЕГО НЕ СТИРАЕТ: прежний разбор остаётся на месте (FR-018), и об этом говорится
+ * прямо, иначе упавший разбор читался бы как «разбора нет».
+ */
+async function startReviewsDigest(familyKey, btn) {
+  if (!familyKey || !S.a) return;
+  const was = btn.textContent;
+  btn.disabled = true; btn.textContent = "разбираю…";
+  try {
+    const done = await runReviewsDigest({
+      familyKey, ratings: RV.stars, market: "US", analysisId: S.a.id, niche: S.a.niche, model: modelAi(),
+    }, {
+      onJoined: (j) => { btn.textContent = "разбор уже идёт…"; toast(joinedNote(j), 9000); },
+      onStage: (d) => { btn.textContent = String(d.text || d.stage || "разбираю…").slice(0, 40); },
+      onReconnect: (n) => { btn.textContent = "переподключаюсь (" + n + ")…"; },
+    });
+    toast("Разобрано " + done.insights + " утверждений по " + done.reviewsUsed + " отзывам "
+      + (done.scopeLabel || "") + (done.droppedIds ? " · отброшено выдуманных ссылок: " + done.droppedIds : ""), 9000);
+    await loadReviewsData(true);
+  } catch (err) {
+    toast("Разбор не удался: " + err.message + " Прежний разбор остался на месте.", 9000);
+  } finally { btn.disabled = false; btn.textContent = was; }
+}
 
 /**
  * ПОКАЗ ТЕКСТОВ ОТЗЫВОВ — ТОЛЬКО ПО ЯВНОМУ НАЖАТИЮ (FR-027a, ворота SC-011).

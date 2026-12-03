@@ -52,6 +52,16 @@ const BY_TYPE = {
     cap: Number(b?.cap) || null,
     market: String(b?.market || "US").toUpperCase(),
   }),
+  // spec 030: разбор собранных текстов моделью. Платного источника здесь нет — отзывы уже оплачены,
+  // но два одновременных разбора одного товара сожгли бы квоту модели и перезаписали бы друг друга.
+  // Сравниваются ТОВАР, НАБОР ОЦЕНОК и МОДЕЛЬ: разбор по 1–2★ и разбор по всем оценкам — разные
+  // ответы на разные вопросы, и считать их одной операцией нельзя.
+  reviews_digest: (b) => ({
+    familyKey: String(b?.familyKey || "").trim().toUpperCase() || null,
+    ratings: Array.isArray(b?.ratings) ? [...new Set(b.ratings.map(Number))].sort((x, y) => x - y).join(",") : null,
+    market: String(b?.market || "US").toUpperCase(),
+    model: b?.model ?? null,
+  }),
 };
 
 /** Набор параметров операции. Поля, которых у вида нет, в набор НЕ попадают — иначе сравнение

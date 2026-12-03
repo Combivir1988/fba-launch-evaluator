@@ -750,7 +750,6 @@
     if (!rows.length) return "";
     const niche = D.niche || [];
     const ins = D.insights || [];
-    const scope = ratingsScope(ins.length ? ins[0].ratings : null);
 
     const note = `<p class="muted" style="font-size:.8rem">Признаки считает источник по ВСЕМУ товару, а не только по оплаченным отзывам:
       у товара может быть собрано тридцать отзывов, а признаки посчитаны по сотням. Поэтому они и отвечают на вопрос «что сломано» —
@@ -766,8 +765,20 @@
 
     const insBlock = (fam) => {
       const mine = ins.filter((x) => x.familyKey === fam);
-      if (!mine.length) return "";
-      return `<div class="rv-ins"><h5>О чём пишут (${esc(scope)})</h5><ul>${mine.map((x, i) => {
+      const rowOf = (D.summaries || []).find((x) => x.family_key === fam);
+      const have = (D.digest || []).find((x) => x.asin === (rowOf ? rowOf.asin : fam));
+      const collected = have ? have.n : 0;
+      // УСТАРЕВАНИЕ СЧИТАЕТСЯ, А НЕ ХРАНИТСЯ (D11): отдельное поле «устарел» завело бы второе
+      // место правды, и первый же пропущенный путь дал бы разбор, который выглядит свежим.
+      const stale = mine.length && collected && Number(mine[0].reviewsUsed) !== collected;
+      const btn = `<button type="button" class="btn small" data-action="reviews-digest" data-family="${esc(fam)}">${mine.length ? "Разобрать заново" : "Разобрать отзывы"}</button>`;
+      if (!mine.length) {
+        return `<div class="rv-ins"><p class="muted" style="font-size:.85rem">Признак называет тему («Размер — ругают 39»), но не говорит, ЧТО именно не так. Разбор текстов отвечает на это словами, годными для технического задания.</p>${btn}</div>`;
+      }
+      // ПОДПИСЬ СОСТАВА БЕРЁТСЯ ИЗ САМОГО РАЗБОРА (ворота SC-003): разбор по 1–2★ не имеет
+      // права выдавать себя за картину по товару целиком, а набор оценок мог с тех пор смениться.
+      const myScope = ratingsScope(mine[0].ratings);
+      return `<div class="rv-ins"><h5>О чём пишут — ${esc(myScope)}, отзывов в разборе ${fmtN(mine[0].reviewsUsed)}</h5>${stale ? `<div class="notice">Собранных отзывов стало ${fmtN(collected)}, а разбор посчитан по ${fmtN(mine[0].reviewsUsed)}. Прежний разбор оставлен на месте — он не стёрт, просто посчитан по другому составу.</div>` : ""}<ul>${mine.map((x, i) => {
         const id = "rvt-" + esc(fam) + "-" + i;
         const ids = (x.reviewIds || []).join(",");
         // ТЕКСТОВ ЗДЕСЬ НЕТ ВООБЩЕ — ни скрытых, ни свёрнутых (ворота SC-011). Скрытый текст
@@ -779,7 +790,7 @@
           <small class="muted">\u00b7 отзывов за выводом: ${fmtN(x.support)}</small>
           ${ids ? `<button type="button" class="linklike rv-open" data-rv="${id}" data-ids="${esc(ids)}">показать отзывы</button>
           <div class="rv-texts" id="${id}" hidden></div>` : ""}</li>`;
-      }).join("")}</ul></div>`;
+      }).join("")}</ul>${btn}</div>`;
     };
 
     const card = (r) => {

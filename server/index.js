@@ -19,6 +19,7 @@ import { analyzeStream, configFromEnv } from "./claude.js";
 import { patentScanStream } from "./patents.js";
 import { schemaStream, extractStream, tzStream, promoStream } from "./config-jobs.js";
 import { reviewsStream } from "./reviews.js";
+import { reviewsDigestStream } from "./reviews-digest.js";
 import { createReviewsStore } from "./reviews-store.js";
 import { rollUp } from "../shared/reviews-aspects.js";
 import { readQuota } from "./reviews.js";
@@ -371,10 +372,11 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
       // spec 030: `summaries` — ЭТО ОБОБЩЕНИЕ ТОВАРА (сводка источника и признаки),
       // а `summary` — сводка ПРОГОНОВ сбора из первого выпуска. Имена разные и разводятся нарочно.
       // Текстов отзывов здесь нет ни в том, ни в другом.
-      const [summary, digest, summaries, quota] = await Promise.all([
+      const [summary, digest, summaries, insights, quota] = await Promise.all([
         analysisId ? reviewsStore.summary(analysisId) : Promise.resolve(null),
         asins.length ? reviewsStore.digest(asins, market) : Promise.resolve([]),
         asins.length ? reviewsStore.summaryByAsins(asins, market) : Promise.resolve([]),
+        asins.length ? reviewsStore.insightsByAsins(asins, market) : Promise.resolve([]),
         quotaNow(req.query.fresh === "1"),
       ]);
       // СВОД ПО НИШЕ (US3) СЧИТАЕТ СЕРВЕР, А НЕ БРАУЗЕР. `public/js/render.js` — классический
@@ -384,7 +386,7 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
         badShare: a.mentions ? a.negative / a.mentions : 0,
       }))));
       // В ответе только доллары. Ключа здесь нет и быть не может — он не покидает сервер.
-      res.set("Cache-Control", "no-store").json({ summary, digest, summaries, niche, quota });
+      res.set("Cache-Control", "no-store").json({ summary, digest, summaries, niche, insights, quota });
     } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
   });
   /** ТЕКСТЫ ОТЗЫВОВ ПО ЯВНОМУ НАЖАТИЮ (FR-027a). Читает НАШУ базу — платный источник
@@ -397,6 +399,15 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
       const reviews = await reviewsStore.textsByIds(ids, market);
       res.set("Cache-Control", "no-store").json({ reviews });
     } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
+  });
+  /** РАЗБОР СОБРАННЫХ ТЕКСТОВ МОДЕЛЬЮ (spec 030). Платного источника отзывов здесь нет —
+   *  тексты уже оплачены и лежат у нас; тратится только квота модели. Операция входит в реестр
+   *  spec 027 тем же ключом, что и остальные семь: два одновременных разбора одного товара дают ОДИН. */
+  app.post("/api/reviews/digest", authed, limiter, jsonSmall, (req, res) => {
+    const body = req.body || {};
+    const started = startJob("reviews_digest", (signal) => reviewsDigestStream(body, cfg, { signal, store: reviewsStore }), { niche: String(body.niche || "").slice(0, 60), userId: req.user.id, userName: req.user.name }, { key: keyOf("reviews_digest", body, req), params: paramsOf("reviews_digest", body) });
+    if (!started.joined) log("info", "reviews digest start", { id: started.job.id, user: req.user.login, ratings: body.ratings });
+    return launched(res, req, "reviews_digest", body, started);
   });
   app.post("/api/reviews/collect", authed, limiter, reviewsReady, jsonBig, (req, res) => {
     const body = req.body || {};

@@ -24,7 +24,7 @@ test("маршрут сбора ПЕРЕДАЁТ хранилище — инач
 test("маршрут чтения отдаёт ОБОБЩЕНИЕ, а не только счётную картину", () => {
   assert.match(INDEX, /reviewsStore\.summaryByAsins\(/,
     "GET /api/reviews не читает обобщение: оно будет лежать в базе и никому не показываться — это ровно вторая дыра spec 029");
-  assert.match(INDEX, /json\(\{ summary, digest, summaries, niche, quota \}\)/,
+  assert.match(INDEX, /json\(\{ summary, digest, summaries, niche, insights, quota \}\)/,
     "обобщение и свод по нише обязаны уезжать в ответе рядом с digest");
   assert.match(INDEX, /app\.get\("\/api\/reviews\/texts"/,
     "тексты отзывов обязаны подтягиваться отдельным запросом: в обычной разметке их нет вовсе (SC-011)");

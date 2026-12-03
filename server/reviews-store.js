@@ -229,5 +229,46 @@ export function createReviewsStore(db) {
     return r.rows;
   };
 
-  return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, digest, summary, saveSummary, summaryByAsins, textsByIds };
+  /**
+   * РАЗБОР МОДЕЛЬЮ. Замещение по паре «товар + набор оценок»: разбор по 1–2★ и разбор по всем
+   * оценкам — это РАЗНЫЕ ответы на разные вопросы, и затирать один другим нельзя.
+   *
+   * НЕУДАЧА НИЧЕГО НЕ УДАЛЯЕТ (FR-018, И-17): старое снимается ВНУТРИ той же транзакции и только
+   * когда новое уже есть. Иначе упавший разбор оставлял бы человека вообще без разбора — хуже,
+   * чем со вчерашним.
+   */
+  const saveInsights = async (familyKey, market, { ratings, reviewsUsed, model = null, insights }) => {
+    if (!familyKey || !Array.isArray(insights) || !insights.length) return { saved: 0 };
+    const rs = [...new Set((ratings || []).map(Number))].sort((a, b) => a - b);
+    return db.tx(async (t) => {
+      await t.query(
+        `DELETE FROM review_insight WHERE family_key = $1 AND market = $2 AND ratings = $3`,
+        [familyKey, market, JSON.stringify(rs)]);
+      for (const x of insights) {
+        await t.query(
+          `INSERT INTO review_insight (id, family_key, market, ratings, reviews_used, kind, text, review_ids, support, model)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [randomUUID(), familyKey, market, JSON.stringify(rs), reviewsUsed, x.kind, x.text,
+            JSON.stringify(x.reviewIds), x.support, model]);
+      }
+      return { saved: insights.length, ratings: rs };
+    });
+  };
+
+  /** Разборы по товарам анализа. Поиск по ключу родства И по ASIN — та же починка D16. */
+  const insightsByAsins = async (asins, market) => {
+    if (!asins.length) return [];
+    const r = await db.query(
+      `SELECT family_key, market, ratings, reviews_used, kind, text, review_ids, support, model, created_at
+         FROM review_insight WHERE market = $1 AND family_key = ANY($2)
+        ORDER BY support DESC, text`,
+      [market, asins]);
+    return r.rows.map((x) => ({
+      familyKey: x.family_key, ratings: x.ratings, reviewsUsed: x.reviews_used, kind: x.kind,
+      text: x.text, reviewIds: x.review_ids, support: x.support, model: x.model, createdAt: x.created_at,
+    }));
+  };
+
+  return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, digest, summary,
+    saveSummary, summaryByAsins, textsByIds, saveInsights, insightsByAsins };
 }

@@ -102,3 +102,13 @@ export async function runReviewsJob(body, { onStage, onReconnect, onJoined, resu
   try { return await waitJob(jobId, { onStage, onReconnect }); }
   finally { pendingJob.clear(body.analysisId, "reviews"); }
 }
+
+/** spec 030: разбор собранных текстов моделью. Платного источника отзывов здесь нет — тексты уже
+ *  оплачены; тратится квота модели, и два одновременных разбора одного товара перезаписали бы
+ *  друг друга. Поэтому analysisId уходит так же обязательно, как при сборе. */
+export async function runReviewsDigest(body, { onStage, onReconnect, onJoined, resumeJobId } = {}) {
+  let jobId = resumeJobId;
+  if (!jobId) { const r = await startJob("/api/reviews/digest", { ...body, analysisId: body.analysisId }); jobId = r.jobId; if (r.joined) onJoined?.(r.joined); pendingJob.set(body.analysisId, "reviews_digest", { jobId }); }
+  try { return await waitJob(jobId, { onStage, onReconnect }); }
+  finally { pendingJob.clear(body.analysisId, "reviews_digest"); }
+}

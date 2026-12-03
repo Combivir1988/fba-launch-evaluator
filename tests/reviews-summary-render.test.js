@@ -46,9 +46,11 @@ const DATA = {
     { nameRaw: "Size", mentions: 48, positive: 9, negative: 39, cards: 1, badShare: 39 / 48 },
     { nameRaw: "Quality", mentions: 178, positive: 145, negative: 33, cards: 1, badShare: 33 / 178 },
   ],
+  // В фикстуре утверждению НАРОЧНО приложены тексты отзывов: показ обязан их проигнорировать,
+  // даже если они каким-то путём окажутся рядом. Проверка «сервер их не отдаёт» — отдельная.
   insights: [{
     familyKey: "TESTASIN01", kind: "claim", text: "Размер меньше заявленного", support: 2,
-    reviewIds: ["RV001", "RV002"], ratings: [1, 2, 3, 4, 5],
+    reviewIds: ["RV001", "RV002"], ratings: [1, 2, 3, 4, 5], reviewsUsed: 60,
     reviews: [{ id: "RV001", rating: 1, title: "Мал", body: SECRET }],
   }],
 };
@@ -148,4 +150,39 @@ test("FR-022 (T045): признак у ОДНОГО товара помечен 
   const txt = draw({ reviewsData: one }).querySelector(".rv-summary").textContent;
   assert.match(txt, /у одного товара/, "встреченный у одного товара признак обязан быть помечен");
   assert.match(txt, /товаров\s*2/, "у остальных названо число товаров");
+});
+
+test("SC-003 на экране: разбор по 1–2★ ПРЯМО называет себя разбором недовольных", () => {
+  const angry = JSON.parse(JSON.stringify(DATA));
+  angry.insights[0].ratings = [1, 2];
+  const txt = draw({ reviewsData: angry }).querySelector(".rv-ins").textContent;
+  assert.match(txt, /недовольн/i,
+    "разбор по 1–2★ обязан сказать это словами, а не выдавать себя за картину по товару целиком");
+
+  const all = draw().querySelector(".rv-ins").textContent;
+  assert.ok(!/недовольн/i.test(all), "разбор по всем оценкам так называться не вправе — иначе подпись не значит ничего");
+  assert.match(all, /отзывов в разборе\s*60/, "число отзывов, по которым посчитан разбор, названо");
+});
+
+test("FR-013: у КАЖДОГО утверждения на экране названо число отзывов за ним", () => {
+  const txt = draw().querySelector(".rv-ins").textContent;
+  assert.match(txt, /отзывов за выводом:\s*2/, "вывод без названного числа отзывов — это пересказ, которому нельзя возразить");
+});
+
+test("FR-017 (T061): добрали отзывов — разбор помечен устаревшим, но НЕ СТЁРТ", () => {
+  const d = JSON.parse(JSON.stringify(DATA));
+  d.insights[0].reviewsUsed = 30;
+  d.digest = [{ asin: "TESTASIN01", n: 60, avg_rating: 4.3, r5: 40, r4: 10, r3: 5, r2: 3, r1: 2, verified: 60, with_text: 60, first_at: "2026-01-01", last_at: "2026-12-01" }];
+  const txt = draw({ reviewsData: d }).querySelector(".rv-ins").textContent;
+  assert.match(txt, /оставлен на месте/, "прежний разбор не стирается — об этом сказано прямо");
+  assert.match(txt, /Размер меньше заявленного/, "сам разбор остался на экране");
+});
+
+test("FR-012: товар без разбора предлагает его сделать и объясняет, зачем", () => {
+  const d = JSON.parse(JSON.stringify(DATA));
+  d.insights = [];
+  const box = draw({ reviewsData: d }).querySelector(".rv-ins");
+  assert.match(box.textContent, /не говорит, ЧТО именно не так/,
+    "признак называет тему, а не содержание — человеку надо объяснить, что даст разбор");
+  assert.ok(box.querySelector('[data-action="reviews-digest"]'), "кнопка разбора обязана быть");
 });
