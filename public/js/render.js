@@ -723,7 +723,11 @@
     const bad = a.mentions ? a.negative / a.mentions : 0;
     const cls = bad >= 0.6 ? "fail" : bad >= 0.35 ? "warn" : "ok";
     const name = rvLabel(a.name_raw);
-    const orig = rvKnown(a.name_raw) ? "" : ` <small class="muted">(${esc(a.name_raw)})</small>`;
+    // НЕЗНАКОМОЕ НАЗВАНИЕ ПОКАЗЫВАЕТСЯ ОДИН РАЗ И ПОМЕЧАЕТСЯ, А НЕ ДУБЛИРУЕТСЯ.
+    // Прежняя редакция ставила оригинал в скобки именно тогда, когда перевода НЕТ, — а без
+    // перевода `rvLabel` возвращает тот же оригинал, и на живых данных вышло «Leakage (Leakage)»
+    // восемь раз подряд. Увидеть это можно было только нарисовав настоящими данными.
+    const orig = rvKnown(a.name_raw) ? "" : ` <small class="muted">· без перевода</small>`;
     return `<tr><td>${esc(name)}${orig}${extra}</td>
       <td class="num">${fmtN(a.mentions)}</td>
       <td class="num">${fmtN(a.positive)}</td>
