@@ -1,0 +1,1440 @@
+{
+  "takenAt": "2026-12-03T13:58:30.366Z",
+  "note": "Базовый замер spec 030. Названий ниш здесь нет: репозиторий публичный.",
+  "method": {
+    "hash": "99bef76ce1ec",
+    "files": 52
+  },
+  "expected": {
+    "summarySurvivesReload": "100 % (сегодня 0 %)",
+    "claimsWithNamedCount": "100 %",
+    "claimsWithUnverifiedIds": 0,
+    "verdictsMoved": 0,
+    "resultsHashMovedFixtures": 0,
+    "reviewTextsInPlainRender": 0,
+    "paidSourceCallsOnRender": 0,
+    "analysisWeightGrowthBytes": 0,
+    "summariesPerCard": 1,
+    "cardsWithSummaryShare": ">= 0.75",
+    "dupesOnSample": "90 -> 59",
+    "emptyFamilyKeyRows": 0,
+    "digestThresholdNamedToHuman": true,
+    "testsFailingAfterWork": 2
+  },
+  "analyses": [
+    {
+      "n": 1,
+      "version": 12,
+      "coreBytes": 66894,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 2,
+      "version": 21,
+      "coreBytes": 460232,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 8"
+    },
+    {
+      "n": 3,
+      "version": 13,
+      "coreBytes": 61799,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 4,
+      "version": 70,
+      "coreBytes": 212652,
+      "verdict": "go",
+      "criterion1Pass": true,
+      "greenCount": null,
+      "decisiveGate": "все гейты пройдены"
+    },
+    {
+      "n": 5,
+      "version": 19,
+      "coreBytes": 67776,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 6,
+      "version": 7,
+      "coreBytes": 37381,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 7,
+      "version": 11,
+      "coreBytes": 104834,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 8,
+      "version": 2,
+      "coreBytes": 50676,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 9,
+      "version": 13,
+      "coreBytes": 361639,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 10,
+      "version": 11,
+      "coreBytes": 55753,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 2"
+    },
+    {
+      "n": 11,
+      "version": 11,
+      "coreBytes": 53167,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 12,
+      "version": 3,
+      "coreBytes": 72836,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 13,
+      "version": 9,
+      "coreBytes": 62729,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 14,
+      "version": 9,
+      "coreBytes": 54340,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 15,
+      "version": 1,
+      "coreBytes": 13342,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 0"
+    },
+    {
+      "n": 16,
+      "version": 18,
+      "coreBytes": 329608,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 17,
+      "version": 15,
+      "coreBytes": 42381,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 18,
+      "version": 9,
+      "coreBytes": 46594,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 19,
+      "version": 40,
+      "coreBytes": 49016,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 20,
+      "version": 11,
+      "coreBytes": 55287,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 21,
+      "version": 10,
+      "coreBytes": 72479,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 22,
+      "version": 17,
+      "coreBytes": 50460,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 23,
+      "version": 10,
+      "coreBytes": 58518,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 1"
+    },
+    {
+      "n": 24,
+      "version": 17,
+      "coreBytes": 53057,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 25,
+      "version": 13,
+      "coreBytes": 211646,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 26,
+      "version": 11,
+      "coreBytes": 75952,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 27,
+      "version": 13,
+      "coreBytes": 45624,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 2"
+    },
+    {
+      "n": 28,
+      "version": 12,
+      "coreBytes": 88012,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 29,
+      "version": 3,
+      "coreBytes": 47589,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 30,
+      "version": 59,
+      "coreBytes": 225318,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 31,
+      "version": 18,
+      "coreBytes": 45031,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 32,
+      "version": 13,
+      "coreBytes": 86891,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 33,
+      "version": 8,
+      "coreBytes": 63941,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 1"
+    },
+    {
+      "n": 34,
+      "version": 11,
+      "coreBytes": 81957,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 1"
+    },
+    {
+      "n": 35,
+      "version": 20,
+      "coreBytes": 357044,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 1"
+    },
+    {
+      "n": 36,
+      "version": 14,
+      "coreBytes": 410432,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 37,
+      "version": 9,
+      "coreBytes": 125851,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 38,
+      "version": 16,
+      "coreBytes": 49686,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 39,
+      "version": 36,
+      "coreBytes": 381491,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 40,
+      "version": 27,
+      "coreBytes": 289876,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 1"
+    },
+    {
+      "n": 41,
+      "version": 2,
+      "coreBytes": 12536,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 0"
+    },
+    {
+      "n": 42,
+      "version": 27,
+      "coreBytes": 215277,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 43,
+      "version": 8,
+      "coreBytes": 43166,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 44,
+      "version": 30,
+      "coreBytes": 443154,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 45,
+      "version": 195,
+      "coreBytes": 602703,
+      "verdict": "go",
+      "criterion1Pass": true,
+      "greenCount": null,
+      "decisiveGate": "все гейты пройдены"
+    },
+    {
+      "n": 46,
+      "version": 13,
+      "coreBytes": 48967,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 2"
+    },
+    {
+      "n": 47,
+      "version": 14,
+      "coreBytes": 67191,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 1"
+    },
+    {
+      "n": 48,
+      "version": 84,
+      "coreBytes": 185273,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 49,
+      "version": 9,
+      "coreBytes": 87759,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 50,
+      "version": 20,
+      "coreBytes": 279740,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 51,
+      "version": 21,
+      "coreBytes": 84762,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 1"
+    },
+    {
+      "n": 52,
+      "version": 9,
+      "coreBytes": 76349,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 53,
+      "version": 11,
+      "coreBytes": 80931,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 54,
+      "version": 3,
+      "coreBytes": 55346,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 55,
+      "version": 18,
+      "coreBytes": 224951,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 56,
+      "version": 38,
+      "coreBytes": 133668,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 8"
+    },
+    {
+      "n": 57,
+      "version": 29,
+      "coreBytes": 521219,
+      "verdict": "no_go",
+      "criterion1Pass": true,
+      "greenCount": null,
+      "decisiveGate": "Стоп-вопросы"
+    },
+    {
+      "n": 58,
+      "version": 9,
+      "coreBytes": 61067,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 59,
+      "version": 11,
+      "coreBytes": 69519,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 60,
+      "version": 10,
+      "coreBytes": 84275,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 1"
+    },
+    {
+      "n": 61,
+      "version": 21,
+      "coreBytes": 535119,
+      "verdict": "rework",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 2"
+    },
+    {
+      "n": 62,
+      "version": 70,
+      "coreBytes": 195880,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Критерий 6"
+    },
+    {
+      "n": 63,
+      "version": 26,
+      "coreBytes": 152210,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Стоп-вопросы"
+    },
+    {
+      "n": 64,
+      "version": 2,
+      "coreBytes": 58931,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 65,
+      "version": 15,
+      "coreBytes": 54380,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 66,
+      "version": 12,
+      "coreBytes": 79140,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 67,
+      "version": 16,
+      "coreBytes": 69659,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Стоп-вопросы"
+    },
+    {
+      "n": 68,
+      "version": 21,
+      "coreBytes": 688205,
+      "verdict": "go_conditional",
+      "criterion1Pass": true,
+      "greenCount": null,
+      "decisiveGate": "Gate 1"
+    },
+    {
+      "n": 69,
+      "version": 8,
+      "coreBytes": 43903,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 70,
+      "version": 17,
+      "coreBytes": 59614,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 71,
+      "version": 18,
+      "coreBytes": 44982,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 1"
+    },
+    {
+      "n": 72,
+      "version": 9,
+      "coreBytes": 67066,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 73,
+      "version": 8,
+      "coreBytes": 60495,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Amazon в нише"
+    },
+    {
+      "n": 74,
+      "version": 21,
+      "coreBytes": 581392,
+      "verdict": "no_go",
+      "criterion1Pass": false,
+      "greenCount": null,
+      "decisiveGate": "Gate 1"
+    }
+  ],
+  "storedOutcomes": [
+    {
+      "method_hash": "853ae5c7a68a",
+      "n": 74
+    }
+  ],
+  "recomputed": [
+    {
+      "n": 1,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 43.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 2,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 8",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 52,
+      "scBand": "rework"
+    },
+    {
+      "n": 3,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 52,
+      "scBand": "rework"
+    },
+    {
+      "n": 4,
+      "state": "ok",
+      "ceiling": "go",
+      "gate": "все гейты пройдены",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 73,
+      "scBand": "go"
+    },
+    {
+      "n": 5,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 47.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 6,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 43.33333333333333,
+      "scBand": "rework"
+    },
+    {
+      "n": 7,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 35,
+      "scBand": "no_go"
+    },
+    {
+      "n": 8,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 41.00000000000001,
+      "scBand": "rework"
+    },
+    {
+      "n": 9,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 54.66666666666666,
+      "scBand": "rework"
+    },
+    {
+      "n": 10,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 2",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 43.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 11,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 59.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 12,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 56.00000000000001,
+      "scBand": "rework"
+    },
+    {
+      "n": 13,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 45.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 14,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 36.25,
+      "scBand": "no_go"
+    },
+    {
+      "n": 15,
+      "state": "нет данных"
+    },
+    {
+      "n": 16,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 55.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 17,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 40.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 18,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 32.5,
+      "scBand": "no_go"
+    },
+    {
+      "n": 19,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 42,
+      "scBand": "rework"
+    },
+    {
+      "n": 20,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 44.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 21,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 46.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 22,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 39.5,
+      "scBand": "no_go"
+    },
+    {
+      "n": 23,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 37.5,
+      "scBand": "no_go"
+    },
+    {
+      "n": 24,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 39.5,
+      "scBand": "no_go"
+    },
+    {
+      "n": 25,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 58.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 26,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 48.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 27,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 2",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 45,
+      "scBand": "rework"
+    },
+    {
+      "n": 28,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 40.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 29,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 52.666666666666664,
+      "scBand": "rework"
+    },
+    {
+      "n": 30,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 59.875,
+      "scBand": "rework"
+    },
+    {
+      "n": 31,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 44.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 32,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 56.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 33,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 69.25,
+      "scBand": "go"
+    },
+    {
+      "n": 34,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 42.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 35,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 64.25,
+      "scBand": "go"
+    },
+    {
+      "n": 36,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 40.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 37,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 40.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 38,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 62,
+      "scBand": "go"
+    },
+    {
+      "n": 39,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 51.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 40,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 51.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 41,
+      "state": "нет данных"
+    },
+    {
+      "n": 42,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 52.666666666666664,
+      "scBand": "rework"
+    },
+    {
+      "n": 43,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 53.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 44,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 58,
+      "scBand": "rework"
+    },
+    {
+      "n": 45,
+      "state": "ok",
+      "ceiling": "go",
+      "gate": "все гейты пройдены",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 72,
+      "scBand": "go"
+    },
+    {
+      "n": 46,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 39.5,
+      "scBand": "no_go"
+    },
+    {
+      "n": 47,
+      "state": "ok",
+      "ceiling": "go_conditional",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 64.25,
+      "scBand": "go"
+    },
+    {
+      "n": 48,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 54.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 49,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 31.999999999999996,
+      "scBand": "no_go"
+    },
+    {
+      "n": 50,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 56,
+      "scBand": "rework"
+    },
+    {
+      "n": 51,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 57,
+      "scBand": "rework"
+    },
+    {
+      "n": 52,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 58.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 53,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 43.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 54,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 50,
+      "scBand": "rework"
+    },
+    {
+      "n": 55,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерии 3–8",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 62,
+      "scBand": "go"
+    },
+    {
+      "n": 56,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 8",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 71.5,
+      "scBand": "go"
+    },
+    {
+      "n": 57,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 68.25,
+      "scBand": "go"
+    },
+    {
+      "n": 58,
+      "state": "ok",
+      "ceiling": "go_conditional",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 53.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 59,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 44.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 60,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 40.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 61,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 53.33333333333333,
+      "scBand": "rework"
+    },
+    {
+      "n": 62,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 44.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 63,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 53.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 64,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 43.33333333333333,
+      "scBand": "rework"
+    },
+    {
+      "n": 65,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 53.25,
+      "scBand": "rework"
+    },
+    {
+      "n": 66,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 59.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 67,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 43,
+      "scBand": "rework"
+    },
+    {
+      "n": 68,
+      "state": "ok",
+      "ceiling": "go_conditional",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 61.75,
+      "scBand": "go"
+    },
+    {
+      "n": 69,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 52.666666666666664,
+      "scBand": "rework"
+    },
+    {
+      "n": 70,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 1,
+      "scTotal": 43.5,
+      "scBand": "rework"
+    },
+    {
+      "n": 71,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 43.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 72,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 40.75,
+      "scBand": "rework"
+    },
+    {
+      "n": 73,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 60.75,
+      "scBand": "go"
+    },
+    {
+      "n": 74,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 55.5,
+      "scBand": "rework"
+    }
+  ],
+  "reviewsNow": {
+    "reviews": 162,
+    "products": 9,
+    "fetches": 1
+  },
+  "verdictTally": {
+    "no_go": 63,
+    "go": 2,
+    "rework": 8,
+    "go_conditional": 1
+  },
+  "analysesCount": 74
+}
