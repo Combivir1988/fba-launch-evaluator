@@ -799,9 +799,18 @@
       const sh = r.star_shares || null;
       const shLine = sh ? [5, 4, 3, 2, 1].filter((k) => sh[k] !== undefined && sh[k] !== null)
         .map((k) => `${k}\u2605 ${fmtN(Number(sh[k]), 0)} %`).join(" \u00b7 ") : "";
+      // ЧЕГО ИСТОЧНИК НЕ ПРИСЛАЛ — ТОГО В СТРОКЕ НЕТ ВОВСЕ. Живой случай 2026-12-03: по всем пяти
+      // товарам ниши пришли `TotalRatings: null` и `AverageRating: null`, и строка «оценок 0 ·
+      // средняя 0.0» у товара, отзывы которого только что оплачены, читалась бы как факт о
+      // товаре, а не как отсутствие данных. Пустое место честнее нуля и честнее прочерка.
+      const head = [];
+      if (isNum(r.total_ratings)) head.push("оценок " + fmtN(r.total_ratings));
+      if (isNum(r.text_reviews)) head.push("из них с текстом " + fmtN(r.text_reviews));
+      if (isNum(r.average_rating)) head.push("средняя " + fmtN(r.average_rating, 1));
+      if (shLine) head.push(shLine);
       return `<div class="rv-card">
         <h4>${esc(r.product_title || r.asin)} <small class="muted">${esc(r.brand || "")}</small></h4>
-        <div class="muted" style="font-size:.85rem">оценок ${fmtN(r.total_ratings)} \u00b7 из них с текстом ${fmtN(r.text_reviews)} \u00b7 средняя ${fmtN(r.average_rating, 1)}${shLine ? " \u00b7 " + shLine : ""}</div>
+        <div class="muted" style="font-size:.85rem">${head.join(" · ") || "источник не прислал по этому товару ни числа оценок, ни средней — только признаки"}</div>
         <div class="muted" style="font-size:.8rem">обобщение получено ${r.fetched_at ? esc(String(r.fetched_at).slice(0, 10)) : "—"} · товар меняется, и число без даты через полгода врёт молча</div>
         ${asp.length
           ? `<div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${asp.map((a) => aspectRow(a)).join("")}</tbody></table></div>`

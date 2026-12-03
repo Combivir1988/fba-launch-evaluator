@@ -42,3 +42,34 @@ test("D16: ключ родства приходит снаружи, а без н
   assert.equal(withMap.products.find((p) => p.asin === first).familyKey, "PARENT1");
   for (const r of withMap.reviews.filter((x) => x.asin === first)) assert.equal(r.familyKey, "PARENT1");
 });
+
+// ======================================================================================
+// ЖИВОЙ СЛУЧАЙ 2026-12-03: «МЫ НЕ ЗНАЕМ» ПРЕВРАТИЛОСЬ В НОЛЬ И ВЫГЛЯДЕЛО КАК ФАКТ.
+//
+// Источник прислал по всем пяти товарам ниши `TotalRatings: null` и `AverageRating: null`,
+// а в базу легли НОЛЬ и НОЛЬ: `Number(null)` равен 0, и `Number.isFinite(0)` — правда.
+// На экране получилось бы «оценок 0 · средняя 0.0» у товара, отзывы которого только что
+// оплачены: не пропуск данных, а правдоподобная ложь, возразить которой нечем.
+//
+// Это ровно запрет D3 из spec 020 («?? 0 превращает «мы не знаем» в «их нет» молча»),
+// только там речь шла о доле возвратов, а здесь — об оценках товара.
+// ======================================================================================
+test("пустое значение источника — это НЕ ноль (живой случай 2026-12-03)", () => {
+  const r = {
+    ASIN: "TESTASIN01", Brand: "B", ProductTitle: "T",
+    TotalRatings: null, AverageRating: null, RatingTypeTotalReviewsCount: 10,
+    StarDistribution: {}, CustomersSay: "say", ReviewAspects: [],
+    ReviewId: "RV1", ReviewScore: 5, ReviewContent: "x",
+  };
+  const p = parseReviews([r]).products[0];
+  assert.equal(p.totalRatings, null, "источник прислал null — ноль здесь был бы ложью о товаре");
+  assert.equal(p.averageRating, null, "«средняя 0.0» у товара с отзывами — худший вид ошибки: правдоподобный");
+  assert.equal(p.textReviews, 10, "а то, что прислано, остаётся числом");
+  assert.equal(p.starShares, null, "пустой объект разбивки — это отсутствие разбивки, а не нули");
+
+  // ПОСЛЕДСТВИЕ БЫЛО НЕ ТОЛЬКО ПОКАЗНОЕ: оценка null превращалась в 0, и при выборе 1–4★
+  // такой отзыв МОЛЧА отбрасывался — ноль ни в один набор оценок не входит.
+  const noScore = parseReviews([{ ...r, ReviewScore: null }], { ratings: [1, 2, 3, 4] });
+  assert.equal(noScore.reviews.length, 1, "отзыв без оценки оплачен и обязан сохраниться, а не исчезнуть");
+  assert.equal(noScore.reviews[0].rating, null);
+});
