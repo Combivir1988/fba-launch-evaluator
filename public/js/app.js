@@ -661,7 +661,7 @@ dash.addEventListener("change", (e) => {
   if (card) {
     const key = card.dataset.reviewCard;
     const fam = (reviewsPick()?.cards || []).find((c) => c.key === key);
-    // отмечаем ПРЕДСТАВИТЕЛЯ карточки: в платный запрос уйдёт он, остальные варианты получат его отзывы
+    // отмечаем ПРЕДСТАВИТЕЛЯ родины: в платный запрос уйдёт он, остальные вариации получат его отзывы
     if (fam) { if (card.checked) RV.sel.add(fam.representative); else for (const m of fam.members) RV.sel.delete(m); }
     return redrawReviewsPick();
   }
@@ -683,10 +683,10 @@ async function startReviewsCollect() {
   const sum = P.estimate.usd.toFixed(2);
   const budget = Math.max(P.estimate.usd * 1.2, P.estimate.usd + 0.05);
   // ПОДТВЕРЖДЕНИЕ НАЗЫВАЕТ СУММУ И ПОТОЛОК. Без него не уходит ни одного запроса — ворота SC-001.
-  const ok = confirm("Собрать отзывы по " + chosen.length + " карточкам (оценки " + RV.stars.join(", ") + "\u2605, до " + RV.cap + " на карточку)?"
+  const ok = confirm("Собрать отзывы по " + chosen.length + " родинам вариаций (оценки " + RV.stars.join(", ") + "\u2605, до " + RV.cap + " отзывов на родину)?"
     + "\n\nВерхняя граница расхода: $" + sum + ". Обычно спишется меньше."
     + "\nПотолок, выше которого сбор прервётся: $" + budget.toFixed(2)
-    + "\n\nВарианты одной карточки отдают одни и те же отзывы — платим за карточку один раз.");
+    + "\n\nВсе вариации одной родины отдают одни и те же отзывы — платим за родину один раз.");
   if (!ok) return;
   const xr = S.a.aggregates?.xray?.asins || S.a.aggregates?.whole?.xray?.asins || [];
   try {

@@ -282,6 +282,8 @@ th, td { overflow-wrap: normal; word-break: normal; }
 .chip.band { background: var(--pending-bg); color: var(--pending); border-color: transparent; }
 .chip.whole { background: transparent; color: var(--text-2); border-style: dashed; }
 tr.seg-selected td { background: var(--pending-bg); font-weight: 600; }
+/* рекомендованная к сбору отзывов родина вариаций (spec 029) */
+tr.rec td { background: var(--ok-bg); }
 button.seg-pick { padding: .15rem .5rem; font-size: .78rem; }
 #band-segments button { padding: .2rem .55rem; font-size: .8rem; }
 #band-segments button.on { border-color: var(--pending); color: var(--pending); }

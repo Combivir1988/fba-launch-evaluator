@@ -619,29 +619,33 @@
     const P = o.reviewsPick; if (!P || o.static) return "";
     const money = (v) => "$" + Number(v || 0).toFixed(2);
     const why = { "покупают, но ругаются": "ok", "продаёт, а отзывов мало": "warn" };
+    /** Причина рекомендации стоит В ТОМ ЖЕ столбце, что и ASIN, а не последним столбцом:
+     *  последний столбец на узком экране уезжает за край, и подсветка оказывается невидимой —
+     *  ровно это хозяин и увидел 2026-12-03. Класс строки — `rec`, он ОБЪЯВЛЕН в app.css;
+     *  прежний `hl` в css не существовал, а тест этого не ловил, потому что jsdom css не применяет. */
     const row = (c) => {
       const rec = P.recommended[c.key];
       const covered = c.chosen && c.chosenMembers.length > 1;
-      return `<tr class="${rec ? "hl" : ""}">
+      return `<tr class="${rec ? "rec" : ""}">
         <td><label class="row" style="gap:.4rem;align-items:center"><input type="checkbox" data-review-card="${esc(c.key)}" ${c.chosen ? "checked" : ""}>
           <span>${esc(c.representative)}</span></label>
-          ${c.size > 1 ? `<br><small class="muted has-tip" data-tip="Варианты одной карточки отдают ОДНИ И ТЕ ЖЕ отзывы. Платим за карточку один раз: в запрос уходит один вариант, остальные получают его отзывы бесплатно.">вариант карточки · всего вариантов ${fmtN(c.size)}${covered ? ` · выбрано ${fmtN(c.chosenMembers.length)}, платим за один` : ""}</small>` : ""}</td>
+          ${rec ? `<div style="margin:.25rem 0 .1rem">${rec.map((w) => `<span class="chip ${why[w] || ""}">${esc(w)}</span>`).join(" ")}</div>` : ""}
+          ${c.size > 1 ? `<small class="muted has-tip" data-tip="Все вариации одной родины отдают ОДНИ И ТЕ ЖЕ отзывы. Платим за родину один раз: в запрос уходит одна вариация, остальные получают её отзывы бесплатно.">вариация · в родине ${fmtN(c.size)}${covered ? ` · выбрано ${fmtN(c.chosenMembers.length)}, платим за одну` : ""}</small>` : ""}</td>
         <td class="num">${c.rating === null ? "—" : fmtN(c.rating, 1)}</td>
         <td class="num">${fmtN(c.reviews)}</td>
         <td class="num">${fmtMoney(c.revenue, 0)}</td>
-        <td class="num">${c.chosen ? fmtN(P.payable[c.key] || 0) : "—"}</td>
-        <td>${rec ? rec.map((w) => `<span class="chip ${why[w] || ""}">${esc(w)}</span>`).join(" ") : ""}</td></tr>`;
+        <td class="num">${c.chosen ? fmtN(P.payable[c.key] || 0) : "—"}</td></tr>`;
     };
     const e = P.estimate;
     const over = P.quotaLeft !== null && e.usd > P.quotaLeft;
     return `<div class="pricebox noprint" style="margin-top:.8rem"><h3>Собрать настоящие отзывы</h3>
-      <p class="muted" style="font-size:.85rem">Сбор платный. ${fmtN(P.asins)} товаров ниши — это ${fmtN(P.cards.length)} карточек: варианты одной карточки отдают одни и те же отзывы, и платим мы за карточку один раз.</p>
+      <p class="muted" style="font-size:.85rem">Сбор платный. ${fmtN(P.asins)} товаров ниши — это ${fmtN(P.cards.length)} родин вариаций: все вариации одной родины отдают одни и те же отзывы, и платим мы за родину один раз. Рекомендованные подсвечены, и рядом сказано, почему.</p>
       <div class="row" style="gap:.6rem;flex-wrap:wrap;margin:.4rem 0">${[1, 2, 3, 4, 5].map((s) => `<label class="row" style="gap:.25rem"><input type="checkbox" data-review-star="${s}" ${P.ratings.includes(s) ? "checked" : ""}>${s}★</label>`).join("")}
-        <label class="row" style="gap:.25rem">предел на карточку <input type="number" min="1" max="1000" step="1" value="${P.cap}" data-review-cap style="width:5rem"></label></div>
-      <div class="tablewrap" style="max-height:22rem;overflow:auto"><table><thead><tr><th>Карточка</th><th class="num">Оценка</th><th class="num">Отзывов</th><th class="num">Выручка</th><th class="num">Оплатим</th><th>Почему рекомендуем</th></tr></thead>
+        <label class="row" style="gap:.25rem"><span class="has-tip" data-tip="Сколько отзывов берём с ОДНОЙ родины вариаций. Не с вариации и не с листинга: один платный запрос возвращает отзывы всей родины сразу, и предел ограничивает именно его.">предел отзывов на родину</span> <input type="number" min="1" max="1000" step="1" value="${P.cap}" data-review-cap style="width:5rem"></label></div>
+      <div class="tablewrap" style="max-height:22rem;overflow:auto"><table><thead><tr><th>Родина вариаций</th><th class="num">Оценка</th><th class="num">Отзывов</th><th class="num">Выручка</th><th class="num">Оплатим</th></tr></thead>
         <tbody>${P.cards.map(row).join("")}</tbody></table></div>
       <div class="cards" style="margin-top:.5rem"><div class="card"><h4>Верхняя граница расхода</h4><div class="big">${money(e.usd)}</div>
-        <div class="muted">${esc(e.note)} Отзывов к оплате: ${fmtN(e.reviews)} по ${fmtN(e.cards)} карточкам.</div></div></div>
+        <div class="muted">${esc(e.note)} Отзывов к оплате: ${fmtN(e.reviews)} по ${fmtN(e.cards)} родинам.</div></div></div>
       ${over ? `<div class="notice" style="margin-top:.4rem"><span class="chip fail">не влезает в остаток месяца</span> осталось ${money(P.quotaLeft)} — снимите часть галочек или уменьшите предел</div>` : ""}
       <div class="row" style="margin-top:.5rem"><button data-action="reviews-collect" ${e.runnable && !over ? "" : "disabled"}>Собрать за ${money(e.usd)}</button>
         <span class="muted" style="font-size:.8rem">Деньги списываются только после подтверждения.</span></div></div>`;
