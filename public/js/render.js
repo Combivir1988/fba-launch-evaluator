@@ -650,7 +650,10 @@
       <div class="tablewrap" id="reviews-scroll" style="max-height:22rem;overflow:auto"><table><thead><tr><th>Товар</th><th class="num">Оценка</th><th class="num">Отзывов</th><th class="num">Выручка</th><th class="num">Оплатим</th></tr></thead>
         <tbody>${P.cards.map(row).join("")}</tbody></table></div>
       <div class="cards" style="margin-top:.5rem"><div class="card"><h4>Верхняя граница расхода</h4><div class="big">${money(e.usd)}</div>
-        <div class="muted">${esc(e.note)} Отзывов к оплате: ${fmtN(e.reviews)} по ${fmtN(e.cards)} товарам.</div></div></div>
+        <div class="muted">${esc(e.note)} Отзывов к оплате: ${fmtN(e.reviews)} по ${fmtN(e.cards)} товарам.</div></div>
+        <div class="card has-tip" data-tip="Сколько ещё можно потратить у источника в этом месяце. Читается со счёта аккаунта и не стоит ни цента. Сумма сбора сравнивается именно с этим числом."><h4>Осталось в этом месяце</h4>
+        <div class="big ${P.quotaLeft !== null && P.quotaLeft < e.usd ? "bad" : ""}">${P.quotaLeft === null ? "неизвестно" : money(P.quotaLeft)}</div>
+        <div class="muted">${P.quota ? `потрачено ${money(P.quota.usedUsd)} из ${money(P.quota.capUsd)}` : "источник не сказал остаток — сбор это не запрещает, но следить за расходом придётся самому"}</div></div></div>
       ${over ? `<div class="notice" style="margin-top:.4rem"><span class="chip fail">не влезает в остаток месяца</span> осталось ${money(P.quotaLeft)} — снимите часть галочек или уменьшите предел</div>` : ""}
       <div class="row" style="margin-top:.5rem"><button data-action="reviews-collect" ${P.busy || !e.runnable || over ? "disabled" : ""}>${P.busy ? "Идёт сбор…" : `Собрать за ${money(e.usd)}`}</button>
         <span class="muted" style="font-size:.8rem">${P.busy ? "Кнопка заблокирована, пока сбор идёт: второе нажатие — это второй платёж." : "Деньги списываются только после подтверждения."}</span></div>

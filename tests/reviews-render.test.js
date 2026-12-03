@@ -268,3 +268,42 @@ test("обобщение считает база, а не браузер — н�
   assert.ok(body.includes("reviewsStore.digest("), "маршрут отдаёт обобщение");
   assert.ok(!body.includes("byAsins"), "и не отдаёт тексты отзывов наружу");
 });
+
+
+// ---------- Остаток месячной квоты источника ----------
+
+test("остаток месячной квоты виден на экране вместе с тратой", () => {
+  const P = pickFor([asin(1)], { quotaLeft: 3.12 });
+  P.quota = { usedUsd: 1.88, capUsd: 5, leftUsd: 3.12 };
+  const el = draw(P);
+  const txt = el.textContent;
+  assert.match(txt, /Осталось в этом месяце/, "остаток назван");
+  assert.match(txt, /\$3[.,]12/, "и показан числом");
+  assert.match(txt, /1[.,]88/, "потрачено тоже видно");
+  assert.match(txt, /\$5/, "и потолок месяца");
+});
+
+test("источник не сказал остаток — так и написано, а не показан ноль", () => {
+  const el = draw(pickFor([asin(1)], { quotaLeft: null }));
+  assert.match(el.textContent, /неизвестно/, "неизвестное называется неизвестным");
+  assert.ok(!/Осталось в этом месяце[\s\S]{0,40}\$0[.,]00/.test(el.textContent), "ноль остатка не выдумывается: он заблокировал бы возможный сбор");
+  assert.ok(!el.querySelector('[data-action="reviews-collect"]').hasAttribute("disabled"), "и сбор не запрещён");
+});
+
+/** Тот же урок, что с классом подсветки: разметка может ставить класс, которого в css нет,
+ *  и jsdom этого не заметит никогда. */
+test("класс нехватки остатка ОБЪЯВЛЕН в css, а не выдуман", () => {
+  const css = readFileSync(new URL("../public/css/app.css", import.meta.url), "utf8");
+  const m = RENDER.match(/class="big \$\{P\.quotaLeft !== null && P\.quotaLeft < e\.usd \? "([a-z-]+)" : ""\}"/);
+  assert.ok(m, "нехватка остатка помечается классом");
+  assert.ok(new RegExp("\\.big\\." + m[1] + "\\s*\\{").test(css), `класс .big.${m[1]} обязан быть объявлен в app.css — иначе нехватку не видно`);
+});
+
+test("ключ источника в разметку не попадает никогда", () => {
+  const P = pickFor([asin(1)], { quotaLeft: 3.12 });
+  P.quota = { usedUsd: 1.88, capUsd: 5, leftUsd: 3.12 };
+  const html = draw(P).innerHTML;
+  for (const bad of ["apify", "Bearer", "token", "apify_api"]) {
+    assert.ok(!html.toLowerCase().includes(bad.toLowerCase()), `слова «${bad}» в разметке быть не должно`);
+  }
+});

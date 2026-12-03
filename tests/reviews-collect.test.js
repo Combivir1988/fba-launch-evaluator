@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { collect, buildInput } from "../server/reviews.js";
+import { collect, buildInput, readQuota } from "../server/reviews.js";
 import { parseReviews, personalLeaks, textShareFrom } from "../shared/reviews-parse.js";
 
 const asin = (i) => "B0" + String(i).padStart(8, "0");
@@ -140,4 +140,25 @@ test("маршрут сбора передаёт хранилище — инач
   const call = SRV.slice(i, i + 400);
   assert.ok(/store:\s*reviewsStore/.test(call), "в reviewsStream обязано уходить store: reviewsStore — без него собранное никуда не записывается");
   assert.ok(SRV.includes("createReviewsStore"), "и само хранилище обязано быть создано");
+});
+
+
+// ---------- Остаток квоты ----------
+
+test("остаток квоты читается со счёта аккаунта и считается вычитанием", async () => {
+  let seen = null;
+  const fetchImpl = async (url, opts) => { seen = { url, auth: opts.headers.Authorization }; return {
+    ok: true, json: async () => ({ data: { current: { monthlyUsageUsd: 1.8781709 }, limits: { maxMonthlyUsageUsd: 5 } } }),
+  }; };
+  const q = await readQuota("КЛЮЧ", { fetchImpl });
+  assert.deepEqual(q, { usedUsd: 1.88, capUsd: 5, leftUsd: 3.12 });
+  assert.match(seen.url, /\/users\/me\/limits$/, "читается счётчик аккаунта, а не запускается прогон");
+  assert.ok(!/runs|acts/.test(seen.url), "ни одного платного запуска");
+});
+
+test("источник ответил отказом или бессмыслицей — остаток НЕИЗВЕСТЕН, а не ноль", async () => {
+  const no = await readQuota("КЛЮЧ", { fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({}) }) });
+  assert.equal(no, null, "отказ источника не превращается в ноль остатка");
+  const junk = await readQuota("КЛЮЧ", { fetchImpl: async () => ({ ok: true, json: async () => ({ data: {} }) }) });
+  assert.equal(junk, null, "непонятный ответ тоже не превращается в ноль");
 });

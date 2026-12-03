@@ -20,6 +20,7 @@ import { patentScanStream } from "./patents.js";
 import { schemaStream, extractStream, tzStream, promoStream } from "./config-jobs.js";
 import { reviewsStream } from "./reviews.js";
 import { createReviewsStore } from "./reviews-store.js";
+import { readQuota } from "./reviews.js";
 import { buildTzDocx, tzFileName } from "./tz-docx.js";
 import { buildPatentsDocx, patentsFileName } from "./patents-docx.js";
 import { startJob, getJob, subscribe, cancelJob, runningCount } from "./jobs.js";
@@ -44,6 +45,19 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   const stats = deps.stats || createStats(db, deps.statsOpts || {});
   const ideasStore = deps.ideasStore || createIdeasStore(db);
   const reviewsStore = deps.reviewsStore || createReviewsStore(db);
+  /** Остаток квоты держится в памяти 30 секунд: раздел открывают часто, а счётчик аккаунта
+   *  так быстро не меняется. После сбора клиент просит свежий — деньги только что списались. */
+  let quotaCache = { at: 0, value: null };
+  const quotaNow = async (fresh) => {
+    if (cfg.mock) return { usedUsd: 0, capUsd: 5, leftUsd: 5 };
+    if (!cfg.reviewsKey) return null;
+    if (!fresh && Date.now() - quotaCache.at < 30000) return quotaCache.value;
+    try {
+      const v = await readQuota(cfg.reviewsKey);
+      quotaCache = { at: Date.now(), value: v };
+      return v;
+    } catch { return null; }
+  };
   const ideas = deps.ideas || createIdeas(db, ideasStore, { getCap: appSettings.getIdeasCap, cfg, ...(deps.ideasOpts || {}) });
   const app = express();
   app.locals.sessions = sessions; app.locals.users = users; app.locals.analyses = analyses; app.locals.shares = shares; app.locals.stats = stats; app.locals.ideas = ideas;
@@ -353,11 +367,13 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     const market = String(req.query.market || "US").toUpperCase();
     const asins = String(req.query.asins || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 400);
     try {
-      const [summary, digest] = await Promise.all([
+      const [summary, digest, quota] = await Promise.all([
         analysisId ? reviewsStore.summary(analysisId) : Promise.resolve(null),
         asins.length ? reviewsStore.digest(asins, market) : Promise.resolve([]),
+        quotaNow(req.query.fresh === "1"),
       ]);
-      res.set("Cache-Control", "no-store").json({ summary, digest });
+      // В ответе только доллары. Ключа здесь нет и быть не может — он не покидает сервер.
+      res.set("Cache-Control", "no-store").json({ summary, digest, quota });
     } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
   });
   app.post("/api/reviews/collect", authed, limiter, reviewsReady, jsonBig, (req, res) => {

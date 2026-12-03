@@ -48,6 +48,23 @@ export function buildInput({ asins, ratings, cap, market = "US" }) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * ОСТАТОК МЕСЯЧНОЙ КВОТЫ. Запрос БЕСПЛАТНЫЙ: он читает счётчик аккаунта и ничего не запускает.
+ * Живёт на сервере, потому что требует ключа, а ключ в браузер не отдаётся никогда.
+ * Возвращает null, когда источник не ответил или ответил непонятным: «неизвестно» честнее нуля,
+ * а ноль остатка заблокировал бы сбор, который на самом деле возможен.
+ */
+export async function readQuota(token, { fetchImpl = fetch, signal } = {}) {
+  const r = await fetchImpl(`${API}/users/me/limits`, { headers: { Authorization: `Bearer ${token}` }, signal });
+  if (!r.ok) return null;
+  const d = (await r.json())?.data || {};
+  const used = Number(d.current?.monthlyUsageUsd);
+  const cap = Number(d.limits?.maxMonthlyUsageUsd);
+  if (!Number.isFinite(used) || !Number.isFinite(cap)) return null;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  return { usedUsd: r2(used), capUsd: r2(cap), leftUsd: r2(Math.max(0, cap - used)) };
+}
+
 /** Обращение к источнику. Вынесено отдельно, чтобы тесты подменяли его счётчиком вызовов. */
 export function makeFetcher(token) {
   return async function run(input, budgetUsd, { signal } = {}) {

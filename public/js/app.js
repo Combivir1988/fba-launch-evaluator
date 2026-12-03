@@ -27,7 +27,7 @@ const modelPatents = () => (S.models.includes(S.modelPatents) ? S.modelPatents :
 // ---------- spec 029: выбор товаров для сбора отзывов ----------
 // Состояние ВЫБОРА живёт в браузере, а не в анализе: это не часть отчёта, а управление платной
 // операцией. В публичную ссылку и автономный HTML блок не едет вовсе.
-const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null, busy: null, data: null, loadedFor: null };
+const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null, quota: null, busy: null, data: null, loadedFor: null };
 
 function reviewsPick() {
   const asins = (S.a?.aggregates?.xray?.asins || S.a?.aggregates?.whole?.xray?.asins || []).filter((x) => x?.asin);
@@ -40,7 +40,7 @@ function reviewsPick() {
   for (const c of cards) payable[c.key] = reviewPayable(c, RV.cap);
   return {
     asins: asins.length, cards, recommended: rec, payable,
-    ratings: RV.stars, cap: RV.cap, quotaLeft: RV.quotaLeft,
+    ratings: RV.stars, cap: RV.cap, quotaLeft: RV.quotaLeft, quota: RV.quota || null,
     // Ход выполнения живёт В СОСТОЯНИИ, а не в разметке: секция перерисовывается на каждой галочке,
     // и надпись, записанная прямо в DOM, исчезла бы при первой же перерисовке.
     busy: RV.busy,
@@ -300,10 +300,15 @@ async function loadReviewsData(force = false) {
   if (!force && RV.loadedFor === key) return;
   RV.loadedFor = key;
   try {
-    const q = "analysisId=" + encodeURIComponent(a.id || "") + "&market=US&asins=" + encodeURIComponent(asins.slice(0, 400).join(","));
+    const q = "analysisId=" + encodeURIComponent(a.id || "") + "&market=US&asins=" + encodeURIComponent(asins.slice(0, 400).join(","))
+      + (force ? "&fresh=1" : "");   // после сбора остаток обязан быть свежим: деньги только что списались
     const r = await fetch("/api/reviews?" + q, { headers: { "x-requested-with": "fba" } });
     if (!r.ok) return;
     RV.data = await r.json();
+    // Остаток месячной квоты приходит тем же ответом: отдельный запрос ради одного числа не нужен,
+    // а сумма сбора на экране обязана сравниваться именно с ним.
+    RV.quotaLeft = RV.data.quota ? RV.data.quota.leftUsd : null;
+    RV.quota = RV.data.quota || null;
     redrawReviewsPick();
   } catch { /* раздел обязан работать и без собранных отзывов */ }
 }
