@@ -133,3 +133,69 @@ test("перерисовка списка сохраняет прокрутку 
   assert.ok(back > upd, "и возвращается ПОСЛЕ неё — иначе список прыгает в начало на каждой галочке");
   assert.match(body, /\.focus\(\)/, "фокус на галочке возвращается тоже");
 });
+
+test("общий переключатель «выделить рекомендованные»: называет их число и отражает состояние", () => {
+  const P0 = pickFor();
+  const recs = P0.cards.filter((c) => P0.recommended[c.key]);
+  assert.ok(recs.length, "в фикстуре есть что рекомендовать");
+
+  const none = draw(P0);
+  const box = none.querySelector("[data-review-rec-all]");
+  assert.ok(box, "переключатель на месте");
+  assert.equal(box.checked, false, "ничего не выбрано — он снят");
+  assert.ok(none.textContent.includes("выделить рекомендованные (" + recs.length + ")"),
+    "число рекомендованных названо, а не оставлено угадывать");
+
+  const all = draw(pickFor(recs.map((c) => c.representative)));
+  assert.equal(all.querySelector("[data-review-rec-all]").checked, true, "выбраны все рекомендованные — отмечен");
+
+  if (recs.length > 1) {
+    const part = draw(pickFor(recs.slice(1).map((c) => c.representative)));
+    assert.equal(part.querySelector("[data-review-rec-all]").checked, false,
+      "одну сняли вручную — переключатель гаснет, а не продолжает утверждать «все»");
+  }
+});
+
+/** Снятие общего переключателя обязано убирать ТОЛЬКО рекомендованные: ручной выбор человек
+ *  не поручал трогать, а восстановить его он не сможет — список длинный. app.js в тестах
+ *  не исполняется, поэтому проверяется по файлу. */
+test("снятие общего переключателя не стирает выбор, сделанный руками", () => {
+  const APP = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const from = APP.indexOf("const recAll = e.target.closest");
+  assert.ok(from > 0, "ветка общего переключателя на месте");
+  const body = APP.slice(from, APP.indexOf("const star = e.target.closest", from));
+  assert.ok(!/RV\.sel\.clear\(\)/.test(body), "выбор целиком не стирается");
+  assert.match(body, /recs/, "снятие идёт по списку рекомендованных, а не по всем товарам");
+});
+
+/** ЖАЛОБА 2026-12-03: «нажав Собрать, але нычого не змынилось, не зрозумыло запущен процес чи ні».
+ *  Кнопка запускала задачу и не передавала НИ ОДНОГО обработчика хода, хотя runReviewsJob их умеет.
+ *  Экран, не изменившийся после нажатия, человек читает как «не сработало» и жмёт второй раз —
+ *  а это второй платёж. */
+test("пока сбор идёт — это видно, и кнопка нажата второй раз быть не может", () => {
+  const base = pickFor([asin(1)]);
+  const idle = draw(base);
+  assert.ok(!idle.querySelector("#reviews-status"), "до запуска строки состояния нет");
+  assert.ok(!idle.querySelector('[data-action="reviews-collect"]').hasAttribute("disabled"), "кнопка доступна");
+
+  const busy = draw({ ...base, busy: { text: "страница 2 из 5" } });
+  const line = busy.querySelector("#reviews-status");
+  assert.ok(line, "идёт сбор — на экране есть строка состояния");
+  assert.match(line.textContent, /страница 2 из 5/, "и в ней сказано, что именно происходит");
+  const btn = busy.querySelector('[data-action="reviews-collect"]');
+  assert.ok(btn.hasAttribute("disabled"), "кнопка заблокирована: второе нажатие — второй платёж");
+  assert.match(btn.textContent, /Идёт сбор/, "и сама кнопка говорит, что работа идёт");
+});
+
+/** Ход выполнения обязан жить в СОСТОЯНИИ, а не в DOM: секция перерисовывается на каждой галочке,
+ *  и надпись, записанная прямо в разметку, исчезла бы при первой же перерисовке. */
+test("обработчики хода передаются в запуск сбора", () => {
+  const APP = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const from = APP.indexOf("async function startReviewsCollect");
+  assert.ok(from > 0, "запуск сбора на месте");
+  const body = APP.slice(from).split(/^\}/m)[0];   // ровно тело этой функции: иначе в срез попадает соседняя, где onStage тоже есть
+  for (const h of ["onStage", "onReconnect", "onJoined"]) {
+    assert.ok(body.includes(h), `обработчик ${h} передаётся — иначе экран молчит всё время работы`);
+  }
+  assert.match(body, /RV\.busy = null/, "и по завершении состояние снимается, иначе кнопка останется заблокированной навсегда");
+});

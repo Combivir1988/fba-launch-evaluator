@@ -638,17 +638,23 @@
     };
     const e = P.estimate;
     const over = P.quotaLeft !== null && e.usd > P.quotaLeft;
+    // Общий переключатель: отметить все рекомендованные разом. Отмечен ровно тогда, когда выбраны
+    // ВСЕ из них, — снял одну вручную, и он гаснет. Нечего рекомендовать — выключен, а не врёт галочкой.
+    const recs = P.cards.filter((c) => P.recommended[c.key]);
+    const allRec = recs.length > 0 && recs.every((c) => c.chosen);
     return `<div class="pricebox noprint" style="margin-top:.8rem"><h3>Собрать настоящие отзывы</h3>
       <p class="muted" style="font-size:.85rem">Сбор платный. ${fmtN(P.asins)} ASIN ниши — это ${fmtN(P.cards.length)} товаров: вариации одного товара отдают одни и те же отзывы, и платим мы за товар один раз. Рекомендованные подсвечены, и рядом сказано, почему.</p>
       <div class="row" style="gap:.6rem;flex-wrap:wrap;margin:.4rem 0">${[1, 2, 3, 4, 5].map((s) => `<label class="row" style="gap:.25rem"><input type="checkbox" data-review-star="${s}" ${P.ratings.includes(s) ? "checked" : ""}>${s}★</label>`).join("")}
-        <label class="row" style="gap:.25rem"><span class="has-tip" data-tip="Сколько отзывов берём с одной вариации. В платный запрос уходит по одной вариации на товар, и она возвращает отзывы всех его вариаций сразу.">предел отзывов на вариацию</span> <input type="number" min="1" max="1000" step="1" value="${P.cap}" data-review-cap style="width:5rem"></label></div>
+        <label class="row" style="gap:.25rem"><span class="has-tip" data-tip="Сколько отзывов берём с одной вариации. В платный запрос уходит по одной вариации на товар, и она возвращает отзывы всех его вариаций сразу.">предел отзывов на вариацию</span> <input type="number" min="1" max="1000" step="1" value="${P.cap}" data-review-cap style="width:5rem"></label>
+        <label class="row" style="gap:.25rem"><input type="checkbox" data-review-rec-all ${allRec ? "checked" : ""} ${recs.length ? "" : "disabled"}><span class="has-tip" data-tip="Отмечает разом все подсвеченные товары. Снятие убирает только их — то, что вы выбрали руками, остаётся. Сумма пересчитывается сразу и ни разу не обращается к платному сервису.">выделить рекомендованные (${fmtN(recs.length)})</span></label></div>
       <div class="tablewrap" id="reviews-scroll" style="max-height:22rem;overflow:auto"><table><thead><tr><th>Товар</th><th class="num">Оценка</th><th class="num">Отзывов</th><th class="num">Выручка</th><th class="num">Оплатим</th></tr></thead>
         <tbody>${P.cards.map(row).join("")}</tbody></table></div>
       <div class="cards" style="margin-top:.5rem"><div class="card"><h4>Верхняя граница расхода</h4><div class="big">${money(e.usd)}</div>
         <div class="muted">${esc(e.note)} Отзывов к оплате: ${fmtN(e.reviews)} по ${fmtN(e.cards)} товарам.</div></div></div>
       ${over ? `<div class="notice" style="margin-top:.4rem"><span class="chip fail">не влезает в остаток месяца</span> осталось ${money(P.quotaLeft)} — снимите часть галочек или уменьшите предел</div>` : ""}
-      <div class="row" style="margin-top:.5rem"><button data-action="reviews-collect" ${e.runnable && !over ? "" : "disabled"}>Собрать за ${money(e.usd)}</button>
-        <span class="muted" style="font-size:.8rem">Деньги списываются только после подтверждения.</span></div></div>`;
+      <div class="row" style="margin-top:.5rem"><button data-action="reviews-collect" ${P.busy || !e.runnable || over ? "disabled" : ""}>${P.busy ? "Идёт сбор…" : `Собрать за ${money(e.usd)}`}</button>
+        <span class="muted" style="font-size:.8rem">${P.busy ? "Кнопка заблокирована, пока сбор идёт: второе нажатие — это второй платёж." : "Деньги списываются только после подтверждения."}</span></div>
+      ${P.busy ? `<div class="notice" id="reviews-status" style="margin-top:.4rem"><span class="chip pending">идёт</span> ${esc(P.busy.text || "сбор отзывов…")}</div>` : ""}</div>`;
   }
 
   function secReviews(A, R, o = {}) {

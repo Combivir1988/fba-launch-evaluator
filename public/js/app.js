@@ -27,7 +27,7 @@ const modelPatents = () => (S.models.includes(S.modelPatents) ? S.modelPatents :
 // ---------- spec 029: выбор товаров для сбора отзывов ----------
 // Состояние ВЫБОРА живёт в браузере, а не в анализе: это не часть отчёта, а управление платной
 // операцией. В публичную ссылку и автономный HTML блок не едет вовсе.
-const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null };
+const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null, busy: null };
 
 function reviewsPick() {
   const asins = (S.a?.aggregates?.xray?.asins || S.a?.aggregates?.whole?.xray?.asins || []).filter((x) => x?.asin);
@@ -41,6 +41,9 @@ function reviewsPick() {
   return {
     asins: asins.length, cards, recommended: rec, payable,
     ratings: RV.stars, cap: RV.cap, quotaLeft: RV.quotaLeft,
+    // Ход выполнения живёт В СОСТОЯНИИ, а не в разметке: секция перерисовывается на каждой галочке,
+    // и надпись, записанная прямо в DOM, исчезла бы при первой же перерисовке.
+    busy: RV.busy,
     estimate: reviewEstimate(chosen, { ratings: RV.stars, cap: RV.cap }),
   };
 }
@@ -678,6 +681,15 @@ dash.addEventListener("change", (e) => {
     if (fam) { if (card.checked) RV.sel.add(fam.representative); else for (const m of fam.members) RV.sel.delete(m); }
     return redrawReviewsPick();
   }
+  // Общий переключатель. СНЯТИЕ УБИРАЕТ ТОЛЬКО РЕКОМЕНДОВАННЫЕ: выбор, сделанный руками,
+  // человек не поручал трогать, а восстановить его он не сможет — список длинный.
+  const recAll = e.target.closest("[data-review-rec-all]");
+  if (recAll) {
+    const P = reviewsPick();
+    const recs = (P?.cards || []).filter((c) => P.recommended[c.key]);
+    for (const c of recs) { if (recAll.checked) RV.sel.add(c.representative); else for (const m of c.members) RV.sel.delete(m); }
+    return redrawReviewsPick();
+  }
   const star = e.target.closest("[data-review-star]");
   if (star) {
     const v = Number(star.dataset.reviewStar);
@@ -701,17 +713,26 @@ async function startReviewsCollect() {
     + "\nПотолок, выше которого сбор прервётся: $" + budget.toFixed(2)
     + "\n\nВариации одного товара отдают одни и те же отзывы — платим за товар один раз.");
   if (!ok) return;
+  // НАЖАТИЕ ОБЯЗАНО БЫТЬ ВИДНО СРАЗУ. Операция платная и небыстрая; экран, не изменившийся
+  // после нажатия, человек читает как «не сработало» и жмёт второй раз.
+  const say = (text) => { RV.busy = { text }; redrawReviewsPick(); };
+  say("запускаю сбор…");
   const xr = S.a.aggregates?.xray?.asins || S.a.aggregates?.whole?.xray?.asins || [];
   try {
     const done = await runReviewsJob({
       asins: xr.map((x) => ({ asin: x.asin, parentAsin: x.parentAsin, isVariation: x.isVariation, asinRevenue: x.asinRevenue, asinSales: x.asinSales, reviews: x.reviews, rating: x.rating })),
       selected: [...RV.sel], cards: chosen.map((c) => c.representative), ratings: RV.stars, cap: RV.cap,
       market: "US", confirmed: true, budgetUsd: budget, analysisId: S.a.id, niche: S.a.niche,
+    }, {
+      onJoined: (j) => say(joinedNote(j)),
+      onStage: (d) => say(d.text || d.stage || "идёт сбор…"),
+      onReconnect: (n) => say("связь прервалась — переподключаюсь (" + n + ")… сбор продолжается на сервере"),
     });
     if (done && done.nothingToPay) { toast("Всё выбранное уже собрано и ещё свежо — платить не за что", 6000); return; }
     toast("Собрано " + done.collected + " отзывов" + (done.actualUsd !== null && done.actualUsd !== undefined ? " \u00b7 списано $" + Number(done.actualUsd).toFixed(2) + " при оценке $" + sum : ""), 9000);
     renderAll();
   } catch (err) { toast("Сбор отзывов не удался: " + err.message, 8000); }
+  finally { RV.busy = null; redrawReviewsPick(); }
 }
 function configAction(b) {
   const act = b.dataset.action;

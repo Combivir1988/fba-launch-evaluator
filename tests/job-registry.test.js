@@ -166,7 +166,7 @@ test("SC-004: текст называет имя, время и расхожде
 test("сторож: сообщение о чужом прогоне подключено во всех шести запусках", () => {
   const app = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
   const hooks = app.split("\n").filter((l) => /onJoined:/.test(l) && !/^\s*(\/\/|\*)/.test(l));
-  assert.equal(hooks.length, 6, `ожидалось 6 мест с onJoined (4 операции этапа 2 + вердикт + патенты), найдено ${hooks.length}`);
+  assert.equal(hooks.length, 7, `ожидалось 7 мест с onJoined (4 операции этапа 2 + вердикт + патенты + сбор отзывов spec 029), найдено ${hooks.length}`);
   assert.match(app, /import \{ joinedNote \} from "\.\/joined-note\.js"/, "текст берётся из общего модуля, а не пишется на месте");
 });
 
