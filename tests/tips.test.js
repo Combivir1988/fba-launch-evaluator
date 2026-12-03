@@ -43,6 +43,19 @@ test("SC-001: на полном анализе пояснения есть у с
   assert.doesNotMatch(el.querySelector("#sec-overview").textContent, /Скорректированный поисковый объём/, "пояснения не попадают в текст страницы");
 });
 
+// spec 030: форма — ровно та, что отдаёт `GET /api/reviews` (строки базы, snake_case).
+const REVIEWS_DATA = {
+  summary: null, digest: [], quota: null, insights: [],
+  summaries: [{
+    family_key: "TESTASIN01", asin: "TESTASIN01", brand: "TestBrand", product_title: "Товар",
+    total_ratings: 2002, text_reviews: 433, average_rating: 4.3,
+    star_shares: { 1: 6, 2: 4, 3: 8, 4: 13, 5: 69 }, customers_say: "Customers like the quality.",
+    fetched_at: "2026-12-03T09:45:00.000Z",
+    aspects: [{ name_raw: "Size", mentions: 48, positive: 9, negative: 39 }],
+  }],
+  niche: [{ nameRaw: "Size", mentions: 48, positive: 9, negative: 39, cards: 1, badShare: 39 / 48 }],
+};
+
 test("FR-008: осиротевших пояснений нет — каждое привязано к элементу хотя бы в одном из типовых анализов", () => {
   const used = new Set(); let tips;
   const variants = [entryFixture(), fixtureAnalysis(), fixtureAnalysis({ inputs: { priceMin: 20, priceMax: 60, manualOverrides: { "1c": { value: 5000, note: "" } } } }), entryFixture({ withXray: false }), entryFixture({ inputs: { cogs: null } }), entryFixture({ inputs: { unitsPerDay: 0 } })];
@@ -55,6 +68,10 @@ test("FR-008: осиротевших пояснений нет — каждое 
   // В entryFixture каждый товар стоит в своей карточке, поэтому для словаря линейки нужен этот вариант.
   const line = withConfig(fixtureAnalysis()); line.results = compute(line); variants.push(line);
   for (const a of variants) { const el = draw(a); tips = el.__w.FBARender.tips; for (const k of tips.used) used.add(k); }
+  // spec 030: обобщение собранных отзывов рисуется ТОЛЬКО когда отзывы уже собраны, а это опции
+  // рендера, а не поле анализа. Без этого варианта пояснения раздела выглядели бы осиротевшими,
+  // и соблазн был бы записать их в RARE — то есть спрятать вопрос вместо ответа на него.
+  { const el = draw(entryFixture(), { reviewsData: REVIEWS_DATA }); for (const k of el.__w.FBARender.tips.used) used.add(k); }
   const RARE = new Set(["Конкуренты", "Цена ниши", "SQP", "ПРОКСИ POE", "Срок"]); // показываются только в редких состояниях (нет ни одного отчёта и т. п.)
   const orphans = [...Object.keys(tips.TIPS), ...Object.keys(tips.KEY_TIPS)].filter((k) => !used.has(k) && !RARE.has(k));
   assert.deepEqual(orphans, [], "пояснения без элемента — название в интерфейсе изменилось?");
