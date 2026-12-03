@@ -16,7 +16,7 @@
     "analysisWeightGrowthBytes": 0,
     "summariesPerCard": 1,
     "cardsWithSummaryShare": ">= 0.75",
-    "dupesOnSample": "90 -> 59",
+    "dupesOnSample": "90 -> 60 (30 lishnih)",
     "emptyFamilyKeyRows": 0,
     "digestThresholdNamedToHuman": true,
     "testsFailingAfterWork": 2
