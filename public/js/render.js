@@ -719,7 +719,11 @@
   const rvKnown = (raw) => (typeof RVLABELS !== "undefined" ? RVLABELS.known(raw) : true);
 
   /** Одна строка признака: название, упоминания, хвалят, ругают, доля недовольных. */
-  function aspectRow(a, extra = "") {
+  /** Опознаватель строки признака. Таблиц на экране несколько (свод по нише и по каждому
+   *  товару), и без приставки два раскрытия делили бы один и тот же ящик. */
+  const rvSlug = (prefix, raw) => "rva-" + prefix + "-" + String(raw || "").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase();
+
+  function aspectRow(a, extra = "", prefix = "") {
     const bad = a.mentions ? a.negative / a.mentions : 0;
     const cls = bad >= 0.6 ? "fail" : bad >= 0.35 ? "warn" : "ok";
     const name = rvLabel(a.name_raw);
@@ -728,11 +732,15 @@
     // перевода `rvLabel` возвращает тот же оригинал, и на живых данных вышло «Leakage (Leakage)»
     // восемь раз подряд. Увидеть это можно было только нарисовав настоящими данными.
     const orig = rvKnown(a.name_raw) ? "" : ` <small class="muted">· без перевода</small>`;
-    return `<tr><td>${esc(name)}${orig}${extra}</td>
+    // НАЗВАНИЕ ПРИЗНАКА — КНОПКА К ОТЗЫВАМ ОБ ЭТОМ (правка владельца 2026-12-03). Текстов в
+    // разметке по-прежнему нет: ящик пуст, пока человек не нажал, и наполняется из НАШЕЙ базы.
+    const id = rvSlug(prefix || "x", a.name_raw);
+    return `<tr><td><button type="button" class="linklike rv-aspect" data-rv="${id}" data-name="${esc(a.name_raw)}" title="показать собранные отзывы, где об этом пишут">${esc(name)}</button>${orig}${extra}</td>
       <td class="num">${fmtN(a.mentions)}</td>
       <td class="num">${fmtN(a.positive)}</td>
       <td class="num">${fmtN(a.negative)}</td>
-      <td class="num"><span class="chip ${cls}">${fmtN(bad * 100, 0)} %</span></td></tr>`;
+      <td class="num"><span class="chip ${cls}">${fmtN(bad * 100, 0)} %</span></td></tr>
+      <tr class="rv-aspect-row" id="${id}" hidden><td colspan="5"></td></tr>`;
   }
 
   const ASPECT_HEAD = `<thead><tr><th>Признак</th><th class="num">Упоминаний</th><th class="num">Хвалят</th><th class="num">Ругают</th><th class="num">Доля недовольных</th></tr></thead>`;
@@ -764,26 +772,37 @@
          <div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${niche.map((a) => aspectRow(
             { name_raw: a.nameRaw, mentions: a.mentions, positive: a.positive, negative: a.negative },
             a.cards === 1 ? ` <small class="muted">\u00b7 у одного товара</small>` : ` <small class="muted">\u00b7 товаров ${fmtN(a.cards)}</small>`,
+            "niche",
           )).join("")}</tbody></table></div>`
       : `<div class="notice">Признаков по нише нет: источник не прислал ни одного разбора по признакам.</div>`;
 
-    const insBlock = (fam) => {
-      const mine = ins.filter((x) => x.familyKey === fam);
-      const rowOf = (D.summaries || []).find((x) => x.family_key === fam);
-      const have = (D.digest || []).find((x) => x.asin === (rowOf ? rowOf.asin : fam));
-      const collected = have ? have.n : 0;
+    /**
+     * РАЗБОР МОДЕЛЬЮ — ОДИН НА ВЕСЬ СБОР (правка владельца 2026-12-03: «потрібно узагальнення
+     * по всім ревью одночасно, не потрібно на кожний товар»).
+     *
+     * Прежняя редакция ставила свою кнопку под каждым товаром: на нише из пяти товаров это пять
+     * нажатий, пять расходов модели и пять списков, которые человек складывает в голове сам.
+     * Вопрос же задаётся о НИШЕ — «что здесь ломается», — и отвечать на него по продавцам
+     * по очереди значит не отвечать вовсе.
+     *
+     * ТАБЛИЦЫ ПРИЗНАКОВ ОСТАЮТСЯ КАК БЫЛИ: они считаны источником и к модели отношения не имеют.
+     */
+    const digestBlock = () => {
+      const key = D.nicheKey || "";
+      const mine = key ? ins.filter((x) => String(x.familyKey) === String(key)) : [];
+      const collected = (D.digest || []).reduce((n, x) => n + (Number(x.n) || 0), 0);
       // УСТАРЕВАНИЕ СЧИТАЕТСЯ, А НЕ ХРАНИТСЯ (D11): отдельное поле «устарел» завело бы второе
       // место правды, и первый же пропущенный путь дал бы разбор, который выглядит свежим.
       const stale = mine.length && collected && Number(mine[0].reviewsUsed) !== collected;
-      const btn = `<button type="button" class="btn small" data-action="reviews-digest" data-family="${esc(fam)}">${mine.length ? "Разобрать заново" : "Разобрать отзывы"}</button>`;
+      const btn = `<button type="button" class="btn small" data-action="reviews-digest">${mine.length ? "Разобрать заново" : "Разобрать все собранные отзывы"}</button>`;
       if (!mine.length) {
-        return `<div class="rv-ins"><p class="muted" style="font-size:.85rem">Признак называет тему («Размер — ругают 39»), но не говорит, ЧТО именно не так. Разбор текстов отвечает на это словами, годными для технического задания.</p>${btn}</div>`;
+        return `<div class="rv-ins"><p class="muted" style="font-size:.85rem">Признак называет тему («Размер — ругают 39»), но не говорит, ЧТО именно не так. Разбор текстов отвечает на это словами, годными для технического задания — один вывод по всем ${fmtN(collected)} собранным отзывам сразу, а не по каждому товару отдельно.</p>${btn}</div>`;
       }
-      // ПОДПИСЬ СОСТАВА БЕРЁТСЯ ИЗ САМОГО РАЗБОРА (ворота SC-003): разбор по 1–2★ не имеет
-      // права выдавать себя за картину по товару целиком, а набор оценок мог с тех пор смениться.
       const myScope = ratingsScope(mine[0].ratings);
-      return `<div class="rv-ins"><h5>О чём пишут — ${esc(myScope)}, отзывов в разборе ${fmtN(mine[0].reviewsUsed)}</h5>${stale ? `<div class="notice">Собранных отзывов стало ${fmtN(collected)}, а разбор посчитан по ${fmtN(mine[0].reviewsUsed)}. Прежний разбор оставлен на месте — он не стёрт, просто посчитан по другому составу.</div>` : ""}<ul>${mine.map((x, i) => {
-        const id = "rvt-" + esc(fam) + "-" + i;
+      const sum = mine.filter((x) => x.kind === "summary");
+      const rest = mine.filter((x) => x.kind !== "summary");
+      const li = (x, i) => {
+        const id = "rvt-ins-" + i;
         const ids = (x.reviewIds || []).join(",");
         // ТЕКСТОВ ЗДЕСЬ НЕТ ВООБЩЕ — ни скрытых, ни свёрнутых (ворота SC-011). Скрытый текст
         // лежит в разметке, находится поиском по странице и попадает в сохранённую копию:
@@ -794,7 +813,16 @@
           <small class="muted">\u00b7 отзывов за выводом: ${fmtN(x.support)}</small>
           ${ids ? `<button type="button" class="linklike rv-open" data-rv="${id}" data-ids="${esc(ids)}">показать отзывы</button>
           <div class="rv-texts" id="${id}" hidden></div>` : ""}</li>`;
-      }).join("")}</ul>${btn}</div>`;
+      };
+      // СВЯЗНЫЙ ВЫВОД ИДЁТ ПЕРВЫМ, но каждая его фраза ТОЖЕ названа числом отзывов под ней:
+      // гладкий абзац убедителен сам по себе, и именно поэтому он обязан быть проверяемым.
+      const head = sum.length
+        ? `<p class="rv-say-ru">${sum.map((x, i) => `${esc(x.text)} <button type="button" class="linklike rv-open" data-rv="rvt-sum-${i}" data-ids="${esc((x.reviewIds || []).join(","))}">${fmtN(x.support)} отз.</button><span class="rv-texts" id="rvt-sum-${i}" hidden></span>`).join(" ")}</p>`
+        : `<p class="muted" style="font-size:.85rem">Связного вывода модель не дала — ни одна фраза не опиралась на существующие отзывы. Перечень ниже посчитан по тем же отзывам и остаётся в силе.</p>`;
+      return `<div class="rv-ins"><h4>Общий вывод по собранным отзывам — ${esc(myScope)}, отзывов в разборе ${fmtN(mine[0].reviewsUsed)}</h4>
+        ${stale ? `<div class="notice">Собранных отзывов стало ${fmtN(collected)}, а разбор посчитан по ${fmtN(mine[0].reviewsUsed)}. Прежний разбор оставлен на месте — он не стёрт, просто посчитан по другому составу.</div>` : ""}
+        ${head}
+        ${rest.length ? `<ul>${rest.map(li).join("")}</ul>` : ""}${btn}</div>`;
     };
 
     const card = (r) => {
@@ -817,15 +845,14 @@
         <div class="muted" style="font-size:.85rem">${head.join(" · ") || "источник не прислал по этому товару ни числа оценок, ни средней — только признаки"}</div>
         <div class="muted" style="font-size:.8rem">обобщение получено ${r.fetched_at ? esc(String(r.fetched_at).slice(0, 10)) : "—"} · товар меняется, и число без даты через полгода врёт молча</div>
         ${asp.length
-          ? `<div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${asp.map((a) => aspectRow(a)).join("")}</tbody></table></div>`
+          ? `<div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${asp.map((a) => aspectRow(a, "", String(r.family_key || r.asin || ""))).join("")}</tbody></table></div>`
           : `<div class="notice">Источник не прислал разбора по признакам для этого товара.</div>`}
         ${r.customers_say ? `<details class="rv-say"><summary>Сводка мнений источника (по-английски, как пришла)</summary><p><small>${esc(r.customers_say)}</small></p></details>` : ""}
-        ${insBlock(r.family_key)}
       </div>`;
     };
 
     return `<h3 style="margin-top:1rem">Что хвалят и что ругают</h3>
-      <div class="rv-summary">${note}${nicheTable}
+      <div class="rv-summary">${note}${digestBlock()}${nicheTable}
         <h4 style="margin-top:.8rem">По товарам</h4>
         ${rows.map(card).join("")}
         <p class="muted" style="font-size:.8rem">Тексты отзывов лежат на сервере и в отчёт не едут. Показать их можно только нажатием под конкретным выводом — и ровно те, на которых он держится.</p>

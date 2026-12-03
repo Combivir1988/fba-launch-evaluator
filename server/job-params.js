@@ -57,7 +57,10 @@ const BY_TYPE = {
   // Сравниваются ТОВАР, НАБОР ОЦЕНОК и МОДЕЛЬ: разбор по 1–2★ и разбор по всем оценкам — разные
   // ответы на разные вопросы, и считать их одной операцией нельзя.
   reviews_digest: (b) => ({
-    familyKey: String(b?.familyKey || "").trim().toUpperCase() || null,
+    // РАЗБОР ИДЁТ ПО ВСЕМУ НАБОРУ ТОВАРОВ, и сравнивается именно набор: два человека, выбравшие
+    // разные наборы, делают РАЗНЫЕ операции и присоединять их друг к другу нельзя.
+    familyKeys: [...new Set((Array.isArray(b?.familyKeys) ? b.familyKeys : [b?.familyKey])
+      .map((x) => String(x || "").trim().toUpperCase()).filter(Boolean))].sort().join(",") || null,
     ratings: Array.isArray(b?.ratings) ? [...new Set(b.ratings.map(Number))].sort((x, y) => x - y).join(",") : null,
     market: String(b?.market || "US").toUpperCase(),
     model: b?.model ?? null,

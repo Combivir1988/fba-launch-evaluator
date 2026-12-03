@@ -64,6 +64,10 @@ export function buildTzPayload(analysis, ctx = {}) {
         aspects: (ctx.reviewsSummary.aspects || []).slice(0, 8).map((a) => ({
           name: a.name, positivePct: r2(a.positivePct), negativePct: r2(a.negativePct), mentions: a.mentions,
         })),
+        // СВЯЗНЫЙ ВЫВОД ИДЁТ В ЗАДАНИЕ РЯДОМ С ПЕРЕЧНЕМ, и каждая фраза несёт число отзывов под
+        // собой: в документе, по которому делают товар, фраза без опоры — это пересказ, которому
+        // нечего противопоставить. То же правило, что и у перечня, ровно поэтому оно и общее.
+        conclusion: (ctx.reviewsSummary.conclusion || []).slice(0, 4).map((c) => ({ text: c.text, support: c.support })),
         claims: (ctx.reviewsSummary.claims || []).slice(0, 8).map((c) => ({ text: c.text, support: c.support })),
         basis: ctx.reviewsSummary.basis || null,
       }) : null,

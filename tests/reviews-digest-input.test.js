@@ -34,7 +34,7 @@ test("FR-020: модели не дают ни оценок товара, ни в
   const txt = JSON.stringify(payload);
   assert.ok(!txt.includes("12345"), "выручка модели не нужна и сдвинула бы её выводы");
   assert.ok(!txt.includes("чужой вывод"), "сводка источника — это пересказ; дав её, мы получили бы пересказ пересказа");
-  assert.deepEqual(Object.keys(payload.product).sort(), ["asin", "brand", "title"]);
+  assert.deepEqual(Object.keys(payload.products[0]).sort(), ["asin", "brand", "title"]);
 });
 
 test("И-14: дедупликация идёт ДО модели — 90 записей образца дают 60", () => {

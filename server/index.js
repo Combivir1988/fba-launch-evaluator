@@ -19,7 +19,8 @@ import { analyzeStream, configFromEnv } from "./claude.js";
 import { patentScanStream } from "./patents.js";
 import { schemaStream, extractStream, tzStream, promoStream } from "./config-jobs.js";
 import { reviewsStream } from "./reviews.js";
-import { reviewsDigestStream } from "./reviews-digest.js";
+import { reviewsDigestStream, nicheKeyOf } from "./reviews-digest.js";
+import { matchAspect } from "./reviews-aspect-search.js";
 import { createReviewsStore } from "./reviews-store.js";
 import { rollUp } from "../shared/reviews-aspects.js";
 import { readQuota } from "./reviews.js";
@@ -379,6 +380,13 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
         asins.length ? reviewsStore.insightsByAsins(asins, market) : Promise.resolve([]),
         quotaNow(req.query.fresh === "1"),
       ]);
+      // КЛЮЧ РАЗБОРА ПО ВСЕМУ СБОРУ (правка владельца 2026-12-03). Разбор принадлежит НАБОРУ
+      // товаров, а не одному из них, и считается из отсортированного списка их ключей родства.
+      // Клиент его не придумывает и не хранит — он приходит отсюда вместе с данными, поэтому
+      // второго места правды не возникает.
+      const nicheKey = nicheKeyOf(summaries.map((x) => x.family_key));
+      const nicheInsights = nicheKey && !asins.includes(nicheKey)
+        ? await reviewsStore.insightsByAsins([nicheKey], market) : [];
       // СВОД ПО НИШЕ (US3) СЧИТАЕТ СЕРВЕР, А НЕ БРАУЗЕР. `public/js/render.js` — классический
       // скрипт без import (он инлайнится в автономный HTML), и правило пришлось бы написать второй раз.
       const niche = rollUp(summaries.map((x) => (x.aspects || []).map((a) => ({
@@ -386,7 +394,10 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
         badShare: a.mentions ? a.negative / a.mentions : 0,
       }))));
       // В ответе только доллары. Ключа здесь нет и быть не может — он не покидает сервер.
-      res.set("Cache-Control", "no-store").json({ summary, digest, summaries, niche, insights, quota });
+      res.set("Cache-Control", "no-store").json({
+        summary, digest, summaries, niche, quota, nicheKey,
+        insights: [...insights, ...nicheInsights],
+      });
     } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
   });
   /** ТЕКСТЫ ОТЗЫВОВ ПО ЯВНОМУ НАЖАТИЮ (FR-027a). Читает НАШУ базу — платный источник
@@ -398,6 +409,32 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     try {
       const reviews = await reviewsStore.textsByIds(ids, market);
       res.set("Cache-Control", "no-store").json({ reviews });
+    } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
+  });
+  /**
+   * ОТЗЫВЫ ПО ПРИЗНАКУ — ТОЖЕ ТОЛЬКО ПО ЯВНОМУ НАЖАТИЮ (правка владельца 2026-12-03:
+   * «в таблиці натискаєш на признак і кидає на розгорнуті відгуки з цим недоліком»).
+   *
+   * ЭТО НАШ ПОИСК ПО СЛОВАМ, А НЕ РАЗМЕТКА ИСТОЧНИКА, и ответ говорит это полем `words`:
+   * источник считает признаки по ВСЕМ отзывам товара (в живом замере по 433), а у нас лежат
+   * оплаченные тридцать — совпадения чисел не будет никогда, и выдавать одно за другое нельзя.
+   * Читается НАША база: платный источник при показе не вызывается (FR-027b).
+   */
+  app.get("/api/reviews/aspect", authed, async (req, res) => {
+    const market = String(req.query.market || "US").toUpperCase();
+    const name = String(req.query.name || "").trim().slice(0, 80);
+    const asins = String(req.query.asins || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 400);
+    if (!name || !asins.length) return res.json({ reviews: [], words: [], total: 0, scanned: 0 });
+    try {
+      const rows = await reviewsStore.byAsins(asins, market, { limit: 2000 });
+      const r = matchAspect(rows, name, { limit: 40 });
+      res.set("Cache-Control", "no-store").json({
+        words: r.words, total: r.total ?? 0, scanned: r.scanned,
+        reviews: r.matched.map((x) => ({
+          external_id: x.external_id, asin: x.asin, rating: x.rating,
+          posted_on: x.posted_on, title: x.title, body: x.body, verified: x.verified,
+        })),
+      });
     } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
   });
   /** РАЗБОР СОБРАННЫХ ТЕКСТОВ МОДЕЛЬЮ (spec 030). Платного источника отзывов здесь нет —

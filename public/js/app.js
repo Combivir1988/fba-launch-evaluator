@@ -732,9 +732,11 @@ dash.addEventListener("change", (e) => {
 dash.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="reviews-collect"]')) return startReviewsCollect();
   const dig = e.target.closest('[data-action="reviews-digest"]');
-  if (dig) return startReviewsDigest(dig.dataset.family, dig);
+  if (dig) return startReviewsDigest(dig);
   const open = e.target.closest(".rv-open");
   if (open) return toggleReviewTexts(open);
+  const asp = e.target.closest(".rv-aspect");
+  if (asp) return toggleAspectTexts(asp);
 });
 
 /**
@@ -764,6 +766,7 @@ function tzContext() {
         negativePct: a.mentions ? a.negative / a.mentions * 100 : null,
         mentions: a.mentions,
       })),
+      conclusion: insights.filter((x) => x.kind === "summary").map((x) => ({ text: x.text, support: x.support })),
       claims: insights.filter((x) => x.kind === "claim").map((x) => ({ text: x.text, support: x.support })),
       basis: { reviews, ratings },
     },
@@ -777,13 +780,17 @@ function tzContext() {
  * Неудача НИЧЕГО НЕ СТИРАЕТ: прежний разбор остаётся на месте (FR-018), и об этом говорится
  * прямо, иначе упавший разбор читался бы как «разбора нет».
  */
-async function startReviewsDigest(familyKey, btn) {
-  if (!familyKey || !S.a) return;
+async function startReviewsDigest(btn) {
+  // РАЗБОР ИДЁТ ПО ВСЕМ СОБРАННЫМ ОТЗЫВАМ СРАЗУ (правка владельца 2026-12-03). Список товаров
+  // берётся из того же ответа, которым нарисован раздел, — придумывать его здесь нечего,
+  // и ключ разбора считает сервер по этому же списку.
+  const keys = [...new Set((RV.data?.summaries || []).map((x) => x.family_key).filter(Boolean))];
+  if (!keys.length || !S.a) return;
   const was = btn.textContent;
   btn.disabled = true; btn.textContent = "разбираю…";
   try {
     const done = await runReviewsDigest({
-      familyKey, ratings: RV.stars, market: "US", analysisId: S.a.id, niche: S.a.niche, model: modelAi(),
+      familyKeys: keys, ratings: RV.stars, market: "US", analysisId: S.a.id, niche: S.a.niche, model: modelAi(),
     }, {
       onJoined: (j) => { btn.textContent = "разбор уже идёт…"; toast(joinedNote(j), 9000); },
       onStage: (d) => { btn.textContent = String(d.text || d.stage || "разбираю…").slice(0, 40); },
@@ -821,6 +828,39 @@ async function toggleReviewTexts(btn) {
     btn.textContent = "скрыть отзывы";
   } catch { box.innerHTML = "<p class=\"muted\"><small>Не удалось прочитать отзывы.</small></p>"; box.hidden = false; }
   finally { btn.disabled = false; }
+}
+
+/**
+ * ОТЗЫВЫ ПРО ЭТОТ ПРИЗНАК — ПО НАЖАТИЮ НА ЕГО НАЗВАНИЕ (правка владельца 2026-12-03).
+ *
+ * ЧТО ИМЕННО ПОКАЗЫВАЕТСЯ, СКАЗАНО НА ЭКРАНЕ, И ЭТО НЕ ВЕЖЛИВОСТЬ. Источник считает признак по
+ * ВСЕМ отзывам товара с текстом (в живом замере по 433), а у нас лежат только оплаченные.
+ * Связи «признак → отзыв» он не присылает вовсе. Значит показать «те самые 39» нельзя физически,
+ * и единственное честное — НАШ поиск по словам в собранных отзывах, названный поиском.
+ * Выдай мы его за разметку источника — числа не сошлись бы никогда, и человек решил бы,
+ * что сломан счёт.
+ */
+async function toggleAspectTexts(btn) {
+  const box = document.getElementById(btn.dataset.rv);
+  if (!box) return;
+  const cell = box.querySelector("td") || box;
+  if (!box.hidden) { box.hidden = true; cell.innerHTML = ""; return; }
+  const a = S.a; if (!a) return;
+  const rows = a.aggregates?.xray?.asins || a.aggregates?.whole?.xray?.asins || [];
+  const asins = [...new Set(rows.flatMap((x) => [x?.asin, x?.parentAsin]).filter(Boolean))].slice(0, 400);
+  cell.innerHTML = '<p class="muted"><small>читаю…</small></p>'; box.hidden = false;
+  try {
+    const q = "market=US&name=" + encodeURIComponent(btn.dataset.name || "") + "&asins=" + encodeURIComponent(asins.join(","));
+    const r = await fetch("/api/reviews/aspect?" + q, { headers: { "x-requested-with": "fba" } });
+    const d = r.ok ? await r.json() : { reviews: [], words: [], total: 0, scanned: 0 };
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const head = '<p class="muted"><small>Это <b>наш поиск</b> по собранным отзывам (слова: '
+      + (d.words || []).map(esc).join(", ") + '), а не разметка источника: признак он считает по всем отзывам товара, '
+      + 'а у нас лежат только оплаченные — ' + (d.scanned || 0) + '. Найдено: ' + (d.total || 0) + '.</small></p>';
+    cell.innerHTML = head + ((d.reviews || []).length
+      ? "<ul>" + d.reviews.map((x) => `<li><b>${esc(x.rating)}★</b> ${esc(x.title || "")}<br><small>${esc(x.body || "")}</small></li>`).join("") + "</ul>"
+      : '<p class="muted"><small>В собранных отзывах об этом не пишут. Признак посчитан по всем отзывам товара, а оплачена их часть — это разные выборки, и пустота здесь не значит, что проблемы нет.</small></p>');
+  } catch { cell.innerHTML = '<p class="muted"><small>Не удалось прочитать отзывы.</small></p>'; }
 }
 
 async function startReviewsCollect() {

@@ -422,4 +422,14 @@ td.promo .chip { font-size: .72rem; padding: 0 .4rem; }
 .rv-texts[hidden] { display: none; }
 .rv-texts ul { margin: 0; padding-left: 1rem; }
 .rv-texts li { margin-bottom: .3rem; }
+/* spec 030, правка владельца 2026-12-03: название признака — кнопка, под строкой раскрывается
+   ящик с отзывами. Скрытие объявлено ЯВНО: `hidden` на <tr> перебивается любым правилом с
+   display для строк таблицы, и в spec 025 и 029 ровно такая мелочь роняла показ, а тест по
+   разметке в jsdom её не ловил — jsdom css не применяет. */
+.rv-aspect-row > td { padding: 0 .6rem .5rem; }
+.rv-aspect-row[hidden] { display: none; }
+.rv-aspect { font-weight: 600; }
+.rv-say-ru { margin: .2rem 0 .5rem; }
+.rv-ins h4 { margin: 0 0 .3rem; }
+.rv-texts[hidden], span.rv-texts[hidden] { display: none; }
 button.linklike { background: none; border: 0; padding: 0 .2rem; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline dotted; }
