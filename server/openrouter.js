@@ -228,9 +228,18 @@ export async function openrouterJson(args) {
       return out;
     }
     catch (e) {
-      last = cur === chosen ? e : last || e; // наверх идёт отказ выбранной модели
+      last = cur === chosen ? e : last || e; // наверх идёт отказ ВЫБРАННОЙ модели
+      if (signalAborted(args.signal)) throw e;
       // billing здесь НЕ фатален: запасные модели бесплатные, деньги им не нужны (прод 2026-10-20: из-за этого терялись пачки целиком)
-      if (["auth", "refusal", "bad_request", "aborted"].includes(e?.code) || (e?.retryable === false && e?.code !== "billing") || signalAborted(args.signal)) throw e;
+      const fatal = ["auth", "refusal", "bad_request", "aborted"].includes(e?.code) || (e?.retryable === false && e?.code !== "billing");
+      // ОТКАЗ ЗАПАСНОЙ МОДЕЛИ НЕ ИМЕЕТ ПРАВА ПОДМЕНИТЬ СОБОЙ ПРИЧИНУ (живой случай 2026-12-03).
+      // Выбранная модель Google упёрлась в бесплатный лимит (повторимая ошибка), каскад дошёл до
+      // модели OpenRouter, ключ которой протух, и человек прочитал «OpenRouter: ключ сервера
+      // отклонён» — то есть его отправили чинить то, что вовсе не было помехой. Комментарий
+      // строкой выше обещал ровно верное поведение, а код делал обратное: `throw e` выбрасывал
+      // отказ ТЕКУЩЕГО кандидата. Насмерть обрывает каскад только отказ ВЫБРАННОЙ модели.
+      if (fatal && cur === chosen) throw e;
+      if (fatal) { log("warn", "ai json: запасная модель отказала насмерть", { model: cur, code: e?.code }); continue; }
       if (cur !== candidates.at(-1)) log("warn", "ai json: переход на запасную модель", { from: cur, code: e?.code });
     }
   }
