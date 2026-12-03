@@ -166,3 +166,54 @@ test("источник ответил отказом или бессмыслиц
   const junk = await readQuota("КЛЮЧ", { fetchImpl: async () => ({ ok: true, json: async () => ({ data: {} }) }) });
   assert.equal(junk, null, "непонятный ответ тоже не превращается в ноль");
 });
+
+// ======================================================================================
+// ЖИВОЙ СЛУЧАЙ 2026-12-03, 15:44 — ПРОГОН «УСПЕШЕН», А СОБРАНО НОЛЬ, И ЭТО СТОИТ МЕСЯЦА.
+//
+// Источник отработал со статусом SUCCEEDED, списал стартовые $0.03 и отдал НОЛЬ записей по всем
+// семи карточкам: в его журнале «Risk control page detected (redirected to login/captcha)» и
+// ложное «this product does not exist» про ASIN, с которого восемью часами раньше собрали
+// тридцать отзывов. То есть источник НЕ РАЗЛИЧАЕТ «товара нет» и «Amazon меня не пустил».
+//
+// Цена этой записи — не три цента, а ТРИДЦАТЬ ДНЕЙ: `fresh()` смотрит только на статус прогона
+// и ни разу не спрашивает, легло ли что-нибудь в базу. Запись `done` с нулём отзывов объявляет
+// карточки собранными на месяц, и следующее нажатие честно ответит «платить не за что» — при
+// пустой базе. Ровно тот род дефекта, против которого написана вся эта спецификация.
+// ======================================================================================
+
+test("пусто у ВСЕХ карточек — прогон НЕ считается сбором и карточки не становятся свежими", async () => {
+  const closed = [];
+  const store = {
+    fresh: async () => new Map(),
+    openFetch: async () => "f1", markItem: async () => {}, saveReviews: async () => 0,
+    saveSummary: async () => ({ id: "s1", aspects: 0, skipped: [] }),
+    closeFetch: async (_id, v) => closed.push(v),
+  };
+  // источник отвечает УСПЕХОМ и пустотой — ровно как 2026-12-03
+  const fetcher = async () => ({ rows: [], status: "SUCCEEDED", actualUsd: 0.03, runRef: "r" });
+  const r = await collect({ asins: niche(), selected: [asin(1), asin(3)], ratings: [1, 2, 3], cap: 30, confirmed: true, fetcher, store });
+
+  assert.equal(r.nothingReturned, true, "ноль по всем карточкам — это отказ источника, и назвать его надо");
+  assert.equal(r.emptyCards, 2);
+  assert.equal(closed.length, 1);
+  assert.notEqual(closed[0].status, "done",
+    "статус `done` объявил бы эти карточки собранными на 30 дней вперёд — при нулевой базе");
+  assert.ok(closed[0].failReason && /ноль отзывов/.test(closed[0].failReason),
+    "причина обязана быть названа: иначе через неделю никто не поймёт, почему прогон не состоялся");
+  assert.equal(r.actualUsd, 0.03, "деньги за запуск всё равно ушли, и это показывается");
+});
+
+test("пусто у ЧАСТИ карточек — это нормальная жизнь, и прогон состоялся", async () => {
+  const closed = [];
+  const store = {
+    fresh: async () => new Map(),
+    openFetch: async () => "f1", markItem: async () => {}, saveReviews: async (l) => l.length,
+    saveSummary: async () => ({ id: "s1", aspects: 0, skipped: [] }),
+    closeFetch: async (_id, v) => closed.push(v),
+  };
+  const fetcher = async () => ({ rows: [row(asin(1), "r1", 5)], status: "SUCCEEDED", actualUsd: 0.1, runRef: "r" });
+  const r = await collect({ asins: niche(), selected: [asin(1), asin(3)], ratings: [1, 2, 3, 4, 5], cap: 30, confirmed: true, fetcher, store });
+  assert.equal(r.nothingReturned, false, "у товара может не быть отзывов выбранных оценок — это не отказ источника");
+  assert.equal(r.emptyCards, 1);
+  assert.equal(closed[0].status, "done");
+});

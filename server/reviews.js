@@ -151,20 +151,43 @@ export async function collect({
   }
 
   const got = new Map(parsed.products.map((p) => [p.asin, p]));
+  let empties = 0;
   for (const f of toPay) {
     const p = got.get(f.representative);
-    if (!p) await store?.markItem(fetchId, f.representative, "empty", { reason: "источник не вернул отзывов" });
+    if (!p) { empties++; await store?.markItem(fetchId, f.representative, "empty", { reason: "источник не вернул отзывов" }); }
     else await store?.markItem(fetchId, f.representative, "ok", { collected: p.collected });
   }
   const failed = res.status !== "SUCCEEDED";
+
+  // ПРОГОН, НЕ ВЕРНУВШИЙ НИЧЕГО НИ ПО ОДНОЙ КАРТОЧКЕ, НЕ ИМЕЕТ ПРАВА СЧИТАТЬСЯ СБОРОМ.
+  //
+  // ЖИВОЙ СЛУЧАЙ 2026-12-03, 15:44: источник отработал со статусом SUCCEEDED, списал стартовые
+  // $0.03 и отдал НОЛЬ записей по всем семи карточкам. В его журнале — «Risk control page
+  // detected (redirected to login/captcha)» и ложное «this product does not exist» про ASIN,
+  // с которого восемь часов назад собрали тридцать отзывов. То есть источник НЕ РАЗЛИЧАЕТ
+  // «товара нет» и «Amazon меня не пустил», и наружу отдаёт успех.
+  //
+  // Цена ошибки — не три цента, а ТРИДЦАТЬ ДНЕЙ: свежесть (`fresh`) смотрит ТОЛЬКО на статус
+  // прогона и ни разу не спрашивает, легло ли хоть что-нибудь в базу. Запись `done` с нулём
+  // отзывов объявляет эти карточки собранными на месяц вперёд, и следующее нажатие честно
+  // ответит «всё уже собрано, платить не за что» — при пустой базе.
+  //
+  // Правило узкое НАРОЧНО: пусто у ЧАСТИ карточек — это нормальная жизнь (у товара может не
+  // быть отзывов 1–2★). Пусто у ВСЕХ — это отказ источника, и его надо называть отказом.
+  const nothing = !failed && toPay.length > 0 && empties === toPay.length;
+  const reason = nothing
+    ? "источник вернул ноль отзывов по всем карточкам — похоже на защиту Amazon; за отзывы не списано"
+    : null;
   await store?.closeFetch(fetchId, {
-    status: failed ? "failed" : "done",
+    // `empty` в схеме прогона нет (миграция 008 допускает running/done/failed), и заводить его
+    // миграцией ради одного слова дороже, чем назвать вещи своими именами: сбор не состоялся.
+    status: failed || nothing ? "failed" : "done",
     actualUsd: res.actualUsd, runRef: res.runRef,
-    failReason: failed ? (res.statusMessage || res.status) : null,
+    failReason: failed ? (res.statusMessage || res.status) : reason,
   });
 
   return {
-    ok: !failed, fetchId, calls: 1,
+    ok: !failed, nothingReturned: nothing, emptyCards: empties, fetchId, calls: 1,
     collected: parsed.reviews.length, saved, summaries, aspectSkips,
     products: parsed.products, leaks: parsed.leaks,
     estimate: est.usd, actualUsd: res.actualUsd, runRef: res.runRef,
@@ -205,6 +228,7 @@ export async function* reviewsStream(body, cfg, deps = {}) {
   // Признак, не прошедший проверку целостности, НЕ чинится догадкой — но и не исчезает молча.
   if (out.aspectSkips?.length) yield { event: "status", data: { message: `Признаков пропущено: ${out.aspectSkips.length} (${[...new Set(out.aspectSkips)].slice(0, 3).join("; ")})` } };
   yield { event: "done", data: {
+    nothingReturned: out.nothingReturned || false, emptyCards: out.emptyCards || 0,
     collected: out.collected, saved: out.saved, cached: out.cached,
     estimate: out.estimate, actualUsd: out.actualUsd, runRef: out.runRef,
     summaries: out.summaries || 0,
