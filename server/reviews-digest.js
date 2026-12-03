@@ -310,12 +310,20 @@ export async function* reviewsDigestStream(body, cfg, deps = {}) {
 
   if (!familyKeys.length) { yield { event: "error", data: { code: "bad_request", message: "не указаны товары", retryable: false } }; return; }
   if (!store) { yield { event: "error", data: { code: "server", message: "хранилище не подключено", retryable: false } }; return; }
-  const familyKey = nicheKeyOf(familyKeys);
 
-  yield { event: "status", data: { message: `Читаю собранные отзывы${familyKeys.length > 1 ? ` по ${familyKeys.length} товарам` : ""}` } };
+  // СОСТАВ РАЗБОРА БЕРЁТСЯ ИЗ САМИХ ОТЗЫВОВ, А НЕ ИЗ ТОГО, ЧТО СОХРАНИЛОСЬ РЯДОМ С НИМИ.
+  // Живой случай 2026-12-03: пришедший список опирался на сохранённые обобщения, которых было
+  // 5 на 14 товаров с отзывами, и разбор «по всему собранному» посчитался по 46 отзывам из 208.
+  // Расширение идёт по стабильному ключу родства (D16) и ключ набора считается уже по нему —
+  // иначе показ искал бы разбор под одним ключом, а он лежал бы под другим.
+  const covered = store.coveredKeys ? await store.coveredKeys(familyKeys, market) : [];
+  const keys = covered.length ? covered : familyKeys;
+  const familyKey = nicheKeyOf(keys);
+
+  yield { event: "status", data: { message: `Читаю собранные отзывы${keys.length > 1 ? ` по ${keys.length} товарам` : ""}` } };
   const [rows, summaries] = await Promise.all([
-    store.byAsins(familyKeys, market, { limit: 2000 }),
-    store.summaryByAsins(familyKeys, market),
+    store.byAsins(keys, market, { limit: 2000 }),
+    store.summaryByAsins(keys, market),
   ]);
   const want = new Set(ratings.map(Number));
   const mine = rows.filter((r) => r.rating === null || want.has(Math.round(r.rating)))
@@ -326,7 +334,7 @@ export async function* reviewsDigestStream(body, cfg, deps = {}) {
 
   const products = summaries.length
     ? summaries.map((s) => ({ asin: s.asin, brand: s.brand, title: s.product_title, aspects: s.aspects }))
-    : familyKeys.map((k) => ({ asin: k }));
+    : keys.map((k) => ({ asin: k }));
   const { payload, given, dupes, dropped } = buildDigestInput(products, mine, { ratings });
   if (dupes) yield { event: "status", data: { message: `Снято дублей: ${dupes}` } };
   if (dropped) yield { event: "status", data: { message: `Не поместилось отзывов: ${dropped} (отброшены самые высокие оценки)` } };
@@ -358,7 +366,7 @@ export async function* reviewsDigestStream(body, cfg, deps = {}) {
   }
   await store.saveInsights(familyKey, market, { ratings, reviewsUsed: given.length, model, insights: out.insights });
   yield { event: "done", data: {
-    familyKey, familyKeys, products: products.length,
+    familyKey, familyKeys: keys, products: products.length,
     ratings: out.ratings, scopeLabel: out.scopeLabel, model,
     reviewsUsed: given.length, insights: out.insights.length, droppedIds: out.droppedIds,
   } };

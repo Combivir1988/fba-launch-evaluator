@@ -13,6 +13,20 @@ import { startApp } from "./helpers/app.js";
 
 let T, H;
 
+/** Тело функции до её закрывающей скобки.
+ *  КОНЦЫ СТРОК ЗДЕСЬ — НЕ МЕЛОЧЬ. Прежний срез искал конец функции подстрокой с переводами
+ *  строк и на файле с CRLF не находил НИЧЕГО: он молча растягивался до конца файла, и сторож
+ *  читал чужие функции. Один раз это уже случилось — он упал на `if (!box) return;` из совсем
+ *  другого места, то есть всё это время проверял не то, что обещает его название. */
+function bodyOf(src, name) {
+  const LF = String.fromCharCode(10), CR = String.fromCharCode(13);
+  const fn = src.slice(src.indexOf("async function " + name));
+  const lines = fn.split(LF);
+  const end = lines.findIndex((x, k) => k > 0 && x.split(CR).join("") === "}");
+  if (end < 0) throw new Error("не нашёл конца функции " + name + " — срез читал бы весь файл");
+  return lines.slice(0, end).join(LF);
+}
+
 before(async () => {
   T = await startApp({});
   H = (await T.userWithSession({ login: "dg-user" })).headers;
@@ -76,8 +90,7 @@ test("СТОРОЖ: кнопка разбора не имеет права ве�
   // кнопка, которая ничего не делает и ничего не говорит, читается как сломанная, и человек
   // жмёт её второй и третий раз.
   const src = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
-  const fn = src.slice(src.indexOf("async function startReviewsDigest"));
-  const body = fn.slice(0, fn.indexOf("\n}\n"));
+  const body = bodyOf(src, "startReviewsDigest");
   const silent = body.split("\n").filter((l) => /^\s*if \(.*\)\s*return;\s*$/.test(l));
   assert.deepEqual(silent, [], "в запуске разбора остался молчаливый `return;`: " + silent.join(" | "));
   assert.match(body, /toast\(/, "отказ обязан быть сказан словами");
@@ -88,9 +101,47 @@ test("СТОРОЖ: разбор берёт оценки СОБРАННОГО, �
   // Галочки управляют тем, что покупать дальше; разбор идёт по уже оплаченному. Взяв галочки,
   // разбор честно находил ноль отзывов и отказывался, а человек видел кнопку, которая не работает.
   const src = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
-  const fn = src.slice(src.indexOf("async function startReviewsDigest"));
-  const body = fn.slice(0, fn.indexOf("\n}\n"));
+  const body = bodyOf(src, "startReviewsDigest");
   assert.ok(!/ratings:\s*RV\.stars\b/.test(body),
     "разбор снова берёт набор оценок из галочек закупки — это разные величины");
   assert.match(body, /RV\.data\?\.digest/, "набор обязан считаться по счётной картине собранного");
+});
+
+test("СОСТАВ РАЗБОРА — ВСЁ СОБРАННОЕ, А НЕ ТОВАРЫ С СОХРАНЁННЫМ ОБОБЩЕНИЕМ", () => {
+  // ЖИВОЙ СЛУЧАЙ 2026-12-03, найден замером сразу после первого разбора на проде: в базе лежало
+  // 208 отзывов по 14 товарам и ВСЕГО 5 обобщений — обобщения появляются только у товаров,
+  // собранных уже после починки потери данных. Состав брался из обобщений, и разбор «по всему
+  // собранному» посчитался по 46 отзывам из 208. Число 46 случайно совпало с числом
+  // однозвёздочных, то есть ошибка выглядела правдоподобным объяснением.
+  const src = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const body = bodyOf(src, "startReviewsDigest");
+  assert.match(body, /RV\.data\?\.digest \|\| \[\]\)\.map\(\(x\) => x\.asin\)/,
+    "состав обязан строиться по счётной картине собранного: она считается базой по самим отзывам");
+  assert.ok(!/const keys = \[\.\.\.new Set\(\(RV\.data\?\.summaries/.test(body),
+    "состав снова берётся только из сохранённых обобщений — товары, собранные раньше, выпадут молча");
+});
+
+test("КЛЮЧ РАЗБОРА И КЛЮЧ ПОКАЗА СЧИТАЮТСЯ ОДНИМ ПРАВИЛОМ (D16)", async () => {
+  // Экран шлёт то, что у него есть, — опознаватели ВАРИАНТОВ из счётной картины (она группирует
+  // по asin). Разбор же принадлежит набору КАРТОЧЕК. Если два конца считают ключ по-разному,
+  // разбор ложится под одним ключом, а показ ищет под другим — и выглядит это как «разбор не
+  // сохранился», хотя он в базе есть.
+  const store = (await import("../server/reviews-store.js")).createReviewsStore(T.db);
+  await store.saveReviews(Array.from({ length: 12 }, (_, i) => ({
+    asin: "VAR9", familyKey: "FAM3", externalId: "V9-RV" + i, rating: (i % 4) + 1,
+    title: "t" + i, body: "отзыв варианта номер " + i,
+  })), "US");
+  // Товар БЕЗ сохранённого обобщения: собран раньше, чем починка начала их сохранять.
+  const before = await (await T.call("GET", "/api/reviews?market=US&asins=VAR9,FAM3", H)).json();
+  assert.equal((before.summaries || []).length, 0, "обобщения у него нет — ровно живой случай");
+  assert.ok((before.digest || []).some((x) => x.asin === "VAR9"), "а отзывы есть, и счётная картина их видит");
+
+  // Шлём ровно то, что шлёт экран: опознаватель варианта.
+  const j = await run({ familyKeys: ["VAR9"], ratings: [1, 2, 3, 4, 5], market: "US", analysisId: "an-dg-4", model: "m" });
+  assert.equal(j.status, "done", JSON.stringify(j.error || j));
+  assert.equal(j.result.reviewsUsed, 12, "отзывы товара без обобщения обязаны попасть в разбор");
+
+  const after = await (await T.call("GET", "/api/reviews?market=US&asins=VAR9,FAM3", H)).json();
+  const mine = (after.insights || []).filter((x) => String(x.familyKey) === String(after.nicheKey));
+  assert.ok(mine.length, "разбор лёг под одним ключом, а показ ищет под другим: на экране его не будет");
 });

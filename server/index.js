@@ -384,7 +384,11 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
       // товаров, а не одному из них, и считается из отсортированного списка их ключей родства.
       // Клиент его не придумывает и не хранит — он приходит отсюда вместе с данными, поэтому
       // второго места правды не возникает.
-      const nicheKey = nicheKeyOf(summaries.map((x) => x.family_key));
+      // СОСТАВ БЕРЁТСЯ ИЗ СОБРАННЫХ ОТЗЫВОВ, А НЕ ИЗ СОХРАНЁННЫХ ОБОБЩЕНИЙ: обобщения есть
+      // только у товаров, собранных после починки потери данных, и 2026-12-03 на проде их было
+      // 5 на 14 товаров с отзывами. Правило здесь и в запуске разбора ОДНО, иначе разбор лёг бы
+      // под одним ключом, а экран искал бы его под другим.
+      const nicheKey = nicheKeyOf(await reviewsStore.coveredKeys(asins, market));
       const nicheInsights = nicheKey && !asins.includes(nicheKey)
         ? await reviewsStore.insightsByAsins([nicheKey], market) : [];
       // СВОД ПО НИШЕ (US3) СЧИТАЕТ СЕРВЕР, А НЕ БРАУЗЕР. `public/js/render.js` — классический

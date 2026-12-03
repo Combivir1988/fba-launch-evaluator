@@ -138,6 +138,27 @@ export function createReviewsStore(db) {
   };
 
 
+  /** КАКИЕ ТОВАРЫ НА САМОМ ДЕЛЕ ПОКРЫТЫ СОБРАННЫМИ ОТЗЫВАМИ.
+   *
+   * ЖИВОЙ СЛУЧАЙ 2026-12-03, найден сразу после первого разбора на проде. Состав разбора брался
+   * из СОХРАНЁННЫХ ОБОБЩЕНИЙ, а они появляются только у товаров, собранных уже после починки
+   * потери данных: в базе лежало 208 отзывов по 14 товарам и ВСЕГО 5 обобщений, и разбор честно
+   * посчитался по 46 отзывам из 208 — назвав себя при этом разбором «всех собранных».
+   * Владелец просил обратное: один вывод по ВСЕМУ собранному.
+   *
+   * Поэтому состав определяется по самим отзывам, а не по тому, что успело сохраниться рядом
+   * с ними. Ключ берётся `family_key` (он СТАБИЛЕН, D16), а не `asin` представителя. */
+  const coveredKeys = async (asins, market) => {
+    if (!asins.length) return [];
+    const r = await db.query(
+      `SELECT DISTINCT family_key FROM review
+        WHERE market = $1 AND (asin = ANY($2) OR family_key = ANY($2))
+        ORDER BY family_key`,
+      [market, asins],
+    );
+    return r.rows.map((x) => x.family_key);
+  };
+
   /**
    * СОХРАНЕНИЕ ОБОБЩЕНИЯ, ПРИШЕДШЕГО ВМЕСТЕ С ОТЗЫВАМИ (ворота SC-001).
    *
@@ -270,5 +291,5 @@ export function createReviewsStore(db) {
   };
 
   return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, digest, summary,
-    saveSummary, summaryByAsins, textsByIds, saveInsights, insightsByAsins };
+    saveSummary, summaryByAsins, textsByIds, saveInsights, insightsByAsins, coveredKeys };
 }
