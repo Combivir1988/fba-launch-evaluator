@@ -37,12 +37,12 @@ function draw(reviewsPick) {
   return el.querySelector("#sec-reviews") || el;
 }
 
-test("FR-030 — видно, что товар вариация и сколько их в родине", () => {
+test("FR-030 — видно, что ASIN вариация и сколько всего вариаций у товара", () => {
   const box = draw(pickFor());
   const txt = box.textContent;
   assert.match(txt, /вариация/i, "родство названо словами");
-  assert.match(txt, /в родине\s*2/i, "и сказано, сколько их");
-  assert.match(txt, /4\s*товаров ниши — это\s*3\s*родин/i, "сказано, во что сжался выбор");
+  assert.match(txt, /всего вариаций\s*2/i, "и сказано, сколько их");
+  assert.match(txt, /4\s*ASIN ниши — это\s*3\s*товаров/i, "сказано, во что сжался выбор");
   assert.ok(!/карточк/i.test(txt), "слово «карточка» в приложении не употребляется: везде листинг, вариация, родина вариаций");
 });
 
@@ -113,4 +113,23 @@ test("причина рекомендации стоит в том же стол
   const first = hot.querySelector("td");
   assert.match(first.textContent, /покупают, но ругаются|продаёт, а отзывов мало/i,
     "причина обязана быть в первом столбце, рядом с ASIN, а не последним столбцом");
+});
+
+/** СТОРОЖ, РОЖДЁННЫЙ ЖАЛОБОЙ 2026-12-03: «коли виділяю чекбокс у списку асинів постійно кидає
+ *  до гори списку». Секция рисуется заново целиком, и прокрутка списка вместе с фокусом слетала
+ *  в начало на КАЖДОЙ галочке. Тот же урок, что с ползунками «Живой экономики»: короткий путь
+ *  пересчёта обязан сохранять то, с чем человек сейчас взаимодействует.
+ *  Проверяется по файлу: app.js в тестах не исполняется, зато порядок действий виден. */
+test("перерисовка списка сохраняет прокрутку и фокус", () => {
+  const APP = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.match(RENDER, /id="reviews-scroll"/, "у прокручиваемого списка есть опознаватель");
+  const from = APP.indexOf("function redrawReviewsPick()");
+  assert.ok(from > 0, "функция перерисовки на месте");
+  const body = APP.slice(from, APP.indexOf("dash.addEventListener", from));
+  const read = body.indexOf("scrollTop");
+  const upd = body.indexOf("update(dash");
+  const back = body.lastIndexOf("scrollTop =");
+  assert.ok(read >= 0 && upd > read, "позиция прокрутки снимается ДО перерисовки");
+  assert.ok(back > upd, "и возвращается ПОСЛЕ неё — иначе список прыгает в начало на каждой галочке");
+  assert.match(body, /\.focus\(\)/, "фокус на галочке возвращается тоже");
 });

@@ -655,13 +655,26 @@ dash.addEventListener("click", (e) => { const a = e.target.closest("[data-goto]"
 // ---------- spec 029: выбор карточек, оценок и предела; запуск сбора ----------
 // Сумма пересчитывается ЗДЕСЬ, из уже загруженной выгрузки, и НИ РАЗУ не обращается к источнику:
 // обращение к платному сервису ради того, чтобы показать цену, само стоило бы денег.
-function redrawReviewsPick() { R().update(dash, S.a, renderOpts(), ["reviews"]); }
+/** Перерисовка списка НЕ должна дёргать человека под рукой: секция рисуется заново целиком,
+ *  и прокрутка списка вместе с фокусом слетала в начало на КАЖДОЙ галочке (жалоба 2026-12-03).
+ *  Тот же урок, что с ползунками «Живой экономики»: короткий путь пересчёта обязан сохранять
+ *  то, с чем человек сейчас взаимодействует. */
+function redrawReviewsPick() {
+  const before = dash.querySelector("#reviews-scroll");
+  const top = before ? before.scrollTop : 0;
+  const act = document.activeElement;
+  const focused = act && act.dataset ? act.dataset.reviewCard || null : null;
+  R().update(dash, S.a, renderOpts(), ["reviews"]);
+  const after = dash.querySelector("#reviews-scroll");
+  if (after) after.scrollTop = top;
+  if (focused) { const el = dash.querySelector('[data-review-card="' + focused + '"]'); if (el) el.focus(); }
+}
 dash.addEventListener("change", (e) => {
   const card = e.target.closest("[data-review-card]");
   if (card) {
     const key = card.dataset.reviewCard;
     const fam = (reviewsPick()?.cards || []).find((c) => c.key === key);
-    // отмечаем ПРЕДСТАВИТЕЛЯ родины: в платный запрос уйдёт он, остальные вариации получат его отзывы
+    // отмечаем ПРЕДСТАВИТЕЛЯ товара: в платный запрос уйдёт он, остальные вариации получат его отзывы
     if (fam) { if (card.checked) RV.sel.add(fam.representative); else for (const m of fam.members) RV.sel.delete(m); }
     return redrawReviewsPick();
   }
@@ -683,10 +696,10 @@ async function startReviewsCollect() {
   const sum = P.estimate.usd.toFixed(2);
   const budget = Math.max(P.estimate.usd * 1.2, P.estimate.usd + 0.05);
   // ПОДТВЕРЖДЕНИЕ НАЗЫВАЕТ СУММУ И ПОТОЛОК. Без него не уходит ни одного запроса — ворота SC-001.
-  const ok = confirm("Собрать отзывы по " + chosen.length + " родинам вариаций (оценки " + RV.stars.join(", ") + "\u2605, до " + RV.cap + " отзывов на родину)?"
+  const ok = confirm("Собрать отзывы по " + chosen.length + " товарам (оценки " + RV.stars.join(", ") + "\u2605, до " + RV.cap + " отзывов на вариацию)?"
     + "\n\nВерхняя граница расхода: $" + sum + ". Обычно спишется меньше."
     + "\nПотолок, выше которого сбор прервётся: $" + budget.toFixed(2)
-    + "\n\nВсе вариации одной родины отдают одни и те же отзывы — платим за родину один раз.");
+    + "\n\nВариации одного товара отдают одни и те же отзывы — платим за товар один раз.");
   if (!ok) return;
   const xr = S.a.aggregates?.xray?.asins || S.a.aggregates?.whole?.xray?.asins || [];
   try {
