@@ -785,12 +785,29 @@ async function startReviewsDigest(btn) {
   // берётся из того же ответа, которым нарисован раздел, — придумывать его здесь нечего,
   // и ключ разбора считает сервер по этому же списку.
   const keys = [...new Set((RV.data?.summaries || []).map((x) => x.family_key).filter(Boolean))];
-  if (!keys.length || !S.a) return;
+  // КНОПКА НЕ ИМЕЕТ ПРАВА НИЧЕГО НЕ СДЕЛАТЬ МОЛЧА. Прежняя редакция просто возвращалась, и
+  // нажатие выглядело как сломанная кнопка: человек жмёт второй и третий раз, а приложение
+  // знает причину и не говорит её. Любой отказ теперь называет себя словами.
+  if (!S.a) return toast("Разбор нечего запускать: анализ не открыт.", 7000);
+  if (!keys.length) {
+    return toast("Разбор нечего запускать: в этом анализе нет ни одного товара с сохранённым обобщением. "
+      + "Обновите страницу (Ctrl+Shift+R) — если кнопка не отвечает, страница выполняет старую версию приложения.", 12000);
+  }
+  // РАЗБИРАЕМ ТО, ЧТО СОБРАНО, А НЕ ТО, ЧТО ОТМЕЧЕНО ГАЛОЧКАМИ.
+  // Галочки управляют ПОКУПКОЙ: какие оценки собирать дальше. Разбор же идёт по уже оплаченным
+  // отзывам, и набор у них свой. Живой случай 2026-12-03: в базе лежат 1★ 46 · 2★ 34 · 3★ 109 ·
+  // 4★ 19 и НИ ОДНОЙ пятёрки — при галочке «5★» разбор честно находил ноль отзывов и отказывался,
+  // а человек видел кнопку, которая «не работает». Набор берётся из счётной картины собранного.
+  const have = (RV.data?.digest || []).reduce((acc, x) => {
+    for (const k of [1, 2, 3, 4, 5]) if (Number(x["r" + k]) > 0) acc.add(k);
+    return acc;
+  }, new Set());
+  const ratings = have.size ? [...have].sort((a, b) => a - b) : RV.stars;
   const was = btn.textContent;
   btn.disabled = true; btn.textContent = "разбираю…";
   try {
     const done = await runReviewsDigest({
-      familyKeys: keys, ratings: RV.stars, market: "US", analysisId: S.a.id, niche: S.a.niche, model: modelAi(),
+      familyKeys: keys, ratings, market: "US", analysisId: S.a.id, niche: S.a.niche, model: modelAi(),
     }, {
       onJoined: (j) => { btn.textContent = "разбор уже идёт…"; toast(joinedNote(j), 9000); },
       onStage: (d) => { btn.textContent = String(d.text || d.stage || "разбираю…").slice(0, 40); },
