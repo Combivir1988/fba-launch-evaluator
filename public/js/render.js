@@ -857,7 +857,11 @@
   }
 
   function secReviews(A, R, o = {}) {
-    const pick = reviewsDigestBlock(o) + reviewsSummaryBlock(o) + reviewsPickBlock(o);
+    // ПОРЯДОК: СНАЧАЛА СБОР, ПОТОМ ЕГО РЕЗУЛЬТАТЫ (правка владельца 2026-12-03).
+    // Раздел читается сверху вниз как действие и его последствие: выбрал товары и заплатил -
+    // ниже видно, что получилось. Прежний порядок начинался с итогов сбора, которого человек
+    // ещё не делал, и управление платной операцией оказывалось под ними.
+    const pick = reviewsPickBlock(o) + reviewsDigestBlock(o) + reviewsSummaryBlock(o);
     const p = A.aggregates?.poe?.pdr; if (!p || (!p.negative.length && !p.positive.length)) return pick;
     const li = (t) => `<tr><td>${esc(t.topic)}</td><td class="num">${fmtN(t.pct, 1)} %</td><td class="muted"><small>${t.verbatims.map(esc).join(" · ")}</small></td></tr>`;
     return `<h2>Тональность отзывов (POE) <span class="chip fail">негатив</span><span class="chip ok">позитив</span></h2>

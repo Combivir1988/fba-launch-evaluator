@@ -62,6 +62,15 @@ const DATA = {
   }],
 };
 
+/** Выбор товаров для сбора — ровно та форма, что приходит из app.js (reviewsPick()). */
+const PICK = {
+  asins: 3, cards: [{ key: "TESTASIN01", representative: "TESTASIN01", size: 1, chosen: true,
+    chosenMembers: ["TESTASIN01"], rating: 4.3, reviews: 433, revenue: 12000 }],
+  recommended: {}, payable: { TESTASIN01: 30 }, ratings: [1, 2, 3, 4, 5], cap: 30,
+  quotaLeft: 3.69, quota: { usedUsd: 1.31, capUsd: 5 }, busy: null,
+  estimate: { usd: 0.57, note: "оценка сверху.", reviews: 30, cards: 1, runnable: true },
+};
+
 function draw(opts = {}) {
   const dom = new JSDOM(`<!doctype html><html><body><div id="d"></div></body></html>`, { pretendToBeVisual: true, runScripts: "outside-only" });
   const w = dom.window; w.matchMedia = () => ({ matches: false }); w.HTMLCanvasElement.prototype.getContext = () => ({});
@@ -276,4 +285,31 @@ test("товары БЕЗ признаков названы числом, а н�
   const txt = draw({ reviewsData: d }).querySelector(".rv-summary").textContent;
   assert.match(txt, /у\s*1\s*из них источник не прислал разбора/,
     "«данных нет» и «проблем нет» — разные вещи, и первое обязано быть названо");
+});
+
+test("ПОРЯДОК РАЗДЕЛА: сбор СВЕРХУ, его результаты — под ним", () => {
+  // Правка владельца 2026-12-03: «раздел собрать настоящие отзывы должен быть сверху, а под ним
+  // уже результаты». Раздел читается как действие и его последствие: выбрал товары и заплатил —
+  // ниже видно, что получилось. Прежний порядок начинался с итогов сбора, которого человек ещё
+  // не делал, и управление платной операцией лежало под ними.
+  const el = draw({
+    reviewsPick: PICK,
+    reviewsData: { ...DATA,
+      digest: [{ asin: "TESTASIN01", n: 30, avg_rating: 2.1, r5: 0, r4: 2, r3: 8, r2: 12, r1: 8,
+        verified: 30, with_text: 30, first_at: "2026-01-02", last_at: "2026-11-30" }],
+      summary: { fetches: [{ finished_at: "2026-12-03T09:45:00.000Z", actual_usd: 0.57 }] } },
+  });
+  const html = el.innerHTML;
+  const pos = (s, what) => {
+    const i = html.indexOf(s);
+    assert.ok(i >= 0, what + " не нарисован вовсе — порядок проверять не на чем");
+    return i;
+  };
+  const tone = pos("Тональность отзывов (POE)", "блок тональности POE");
+  const collect = pos("Собрать настоящие отзывы", "блок сбора");
+  const got = pos("Собранные отзывы", "счётная картина собранного");
+  const said = pos("Что хвалят и что ругают", "смысловое обобщение");
+  assert.ok(tone < collect, "сбор обязан стоять ПОД тональностью отзывов POE, а не выше неё");
+  assert.ok(collect < got, "итоги сбора оказались ВЫШЕ самого сбора — человек читает последствие раньше действия");
+  assert.ok(got < said, "счётная картина идёт раньше смыслового обобщения: сначала сколько, потом о чём");
 });
