@@ -825,37 +825,34 @@
         ${rest.length ? `<ul>${rest.map(li).join("")}</ul>` : ""}${btn}</div>`;
     };
 
-    const card = (r) => {
-      const asp = (r.aspects || []).slice().sort((a, b) =>
-        (b.mentions ? b.negative / b.mentions : 0) - (a.mentions ? a.negative / a.mentions : 0) || b.mentions - a.mentions);
-      const sh = r.star_shares || null;
-      const shLine = sh ? [5, 4, 3, 2, 1].filter((k) => sh[k] !== undefined && sh[k] !== null)
-        .map((k) => `${k}\u2605 ${fmtN(Number(sh[k]), 0)} %`).join(" \u00b7 ") : "";
-      // ЧЕГО ИСТОЧНИК НЕ ПРИСЛАЛ — ТОГО В СТРОКЕ НЕТ ВОВСЕ. Живой случай 2026-12-03: по всем пяти
-      // товарам ниши пришли `TotalRatings: null` и `AverageRating: null`, и строка «оценок 0 ·
-      // средняя 0.0» у товара, отзывы которого только что оплачены, читалась бы как факт о
-      // товаре, а не как отсутствие данных. Пустое место честнее нуля и честнее прочерка.
-      const head = [];
-      if (isNum(r.total_ratings)) head.push("оценок " + fmtN(r.total_ratings));
-      if (isNum(r.text_reviews)) head.push("из них с текстом " + fmtN(r.text_reviews));
-      if (isNum(r.average_rating)) head.push("средняя " + fmtN(r.average_rating, 1));
-      if (shLine) head.push(shLine);
-      return `<div class="rv-card">
-        <h4>${esc(r.product_title || r.asin)} <small class="muted">${esc(r.brand || "")}</small></h4>
-        <div class="muted" style="font-size:.85rem">${head.join(" · ") || "источник не прислал по этому товару ни числа оценок, ни средней — только признаки"}</div>
-        <div class="muted" style="font-size:.8rem">обобщение получено ${r.fetched_at ? esc(String(r.fetched_at).slice(0, 10)) : "—"} · товар меняется, и число без даты через полгода врёт молча</div>
-        ${asp.length
-          ? `<div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${asp.map((a) => aspectRow(a, "", String(r.family_key || r.asin || ""))).join("")}</tbody></table></div>`
-          : `<div class="notice">Источник не прислал разбора по признакам для этого товара.</div>`}
-        ${r.customers_say ? `<details class="rv-say"><summary>Сводка мнений источника (по-английски, как пришла)</summary><p><small>${esc(r.customers_say)}</small></p></details>` : ""}
-      </div>`;
-    };
+    /**
+     * РАЗДЕЛА «ПО ТОВАРАМ» БОЛЬШЕ НЕТ — решение владельца 2026-12-03, третья правка подряд в ту
+     * же сторону: раздел отвечает на вопрос о НИШЕ, а не о каждом продавце по очереди.
+     *
+     * ЧТО УШЛО С ЭКРАНА ВМЕСТЕ С НИМ, НАЗВАНО ЗДЕСЬ, А НЕ ЗАБЫТО: отдельная таблица признаков
+     * по каждому товару (свод по нише их складывает и показывает, у скольких товаров признак
+     * встречен), число оценок и средняя по товару, разбивка по звёздам и сводка мнений источника
+     * по-английски. Ни одно из этих чисел не участвует в расчётах и ни одно не уходит в ТЗ —
+     * терялась бы только возможность посмотреть на товар поштучно.
+     *
+     * ДВА ФАКТА ИЗ НЕГО ОСТАЮТСЯ СТРОКОЙ, И ЭТО НЕ ВЕЖЛИВОСТЬ. Дата получения обобщения: товар
+     * меняется, и число без даты через полгода врёт молча. Число товаров, по которым источник
+     * признаков НЕ прислал: без него пустое место читается как «проблем нет», тогда как это
+     * «данных нет» — ровно та подмена, против которой написана вся спецификация.
+     */
+    const dates = rows.map((r) => (r.fetched_at ? String(r.fetched_at).slice(0, 10) : "")).filter(Boolean).sort();
+    const silent = rows.filter((r) => !(r.aspects || []).length).length;
+    const foot = [
+      `обобщение по ${fmtN(rows.length)} товарам`,
+      dates.length ? (dates[0] === dates[dates.length - 1]
+        ? `получено ${esc(dates[0])}` : `получено ${esc(dates[0])}…${esc(dates[dates.length - 1])}`) : "",
+      silent ? `у ${fmtN(silent)} из них источник не прислал разбора по признакам` : "",
+    ].filter(Boolean).join(" · ");
 
     return `<h3 style="margin-top:1rem">Что хвалят и что ругают</h3>
       <div class="rv-summary">${note}${digestBlock()}${nicheTable}
-        <h4 style="margin-top:.8rem">По товарам</h4>
-        ${rows.map(card).join("")}
-        <p class="muted" style="font-size:.8rem">Тексты отзывов лежат на сервере и в отчёт не едут. Показать их можно только нажатием под конкретным выводом — и ровно те, на которых он держится.</p>
+        <p class="muted" style="font-size:.8rem">${foot} · товар меняется, и число без даты через полгода врёт молча.</p>
+        <p class="muted" style="font-size:.8rem">Тексты отзывов лежат на сервере и в отчёт не едут. Показать их можно только нажатием — и ровно те, на которых держится вывод или признак.</p>
       </div>`;
   }
 

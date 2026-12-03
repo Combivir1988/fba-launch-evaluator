@@ -407,11 +407,6 @@ td.promo .chip { font-size: .72rem; padding: 0 .4rem; }
    ставила класс, которого в css не было, тест смотрел в jsdom (css там не применяется)
    и докладывал, что всё хорошо. Оба раза ошибку нашёл господарь на живом экране. */
 .rv-summary { margin-top: .4rem; }
-.rv-card { border: 1px solid var(--border); border-radius: .5rem; padding: .6rem .7rem; margin-top: .6rem; }
-.rv-card h4 { margin: 0 0 .2rem; }
-.rv-card .tablewrap { margin-top: .4rem; }
-.rv-say { margin-top: .4rem; }
-.rv-say summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
 .rv-ins { margin-top: .5rem; }
 .rv-ins h5 { margin: 0 0 .2rem; }
 .rv-ins > ul { margin: 0; padding-left: 1.1rem; }
