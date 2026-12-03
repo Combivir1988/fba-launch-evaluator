@@ -92,3 +92,13 @@ export async function runConfigJob(analysis, type, url, body, { onStage, onRecon
   try { return await waitJob(jobId, { onStage, onReconnect }); }
   finally { pendingJob.clear(analysis.id, type); }
 }
+
+/** spec 029: сбор настоящих отзывов. ПЛАТНАЯ операция на внешнем счёте, а не кредиты внутреннего
+ *  сервиса — поэтому analysisId уходит обязательно: без него сервер не узнает операцию в реестре,
+ *  и двое на одном анализе оплатили бы два одинаковых сбора. */
+export async function runReviewsJob(body, { onStage, onReconnect, onJoined, resumeJobId } = {}) {
+  let jobId = resumeJobId;
+  if (!jobId) { const r = await startJob("/api/reviews/collect", { ...body, analysisId: body.analysisId }); jobId = r.jobId; if (r.joined) onJoined?.(r.joined); pendingJob.set(body.analysisId, "reviews", { jobId }); }
+  try { return await waitJob(jobId, { onStage, onReconnect }); }
+  finally { pendingJob.clear(body.analysisId, "reviews"); }
+}

@@ -1,0 +1,125 @@
+// spec 029 — ворота проводки и разбор ответа.
+//
+// Форма записей взята с ОПЛАЧЕННОЙ пробы 2026-12-03 (90 настоящих отзывов, 29 полей),
+// но сами тексты и марки заменены: чужие отзывы незачем класть в публичный репозиторий.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { collect, buildInput } from "../server/reviews.js";
+import { parseReviews, personalLeaks, textShareFrom } from "../shared/reviews-parse.js";
+
+const asin = (i) => "B0" + String(i).padStart(8, "0");
+const row = (a, id, score, extra = {}) => ({
+  ASIN: a, Brand: "Marka" + a.slice(-1), ProductTitle: "Товар " + a,
+  ReviewId: id, ReviewScore: String(score) + ".0", ReviewDate: "2026-08-23",
+  ReviewTitle: "Заголовок " + id, ReviewContent: "Текст отзыва " + id,
+  Verified: "True", VariantASIN: a, Variant: ["Цвет: белый", "What's this?"],
+  HelpfulVotes: 3, Images: [], ReviewCountry: "United States",
+  ReviewUrl: "https://example.invalid/" + id,
+  RatingTypeTotalReviewsCount: 433, TotalRatings: 2002, AverageRating: 4.3,
+  StarDistribution: { 1: 6, 2: 4, 3: 8, 4: 13, 5: 69 },
+  CustomersSay: "Покупатели хвалят качество", ReviewAspects: [{ aspect_name: "Quality(178)", positiv: "145", negativ: "33" }],
+  Reviewer: null, ReviewerId: null, ReviewerProfileUrl: null,
+  ...extra,
+});
+
+const niche = () => [
+  { asin: asin(1), parentAsin: asin(1), isVariation: false, asinRevenue: 90000, asinSales: 900, reviews: 400, rating: 4.2 },
+  { asin: asin(2), parentAsin: asin(1), isVariation: true, asinRevenue: 50000, asinSales: 500, reviews: 400, rating: 4.2 },
+  { asin: asin(3), parentAsin: asin(3), isVariation: false, asinRevenue: 60000, asinSales: 600, reviews: 100, rating: 4.8 },
+];
+
+test("SC-001 — без подтверждения источник не вызывается НИ РАЗУ", async () => {
+  let calls = 0;
+  const fetcher = async () => { calls++; return { rows: [], status: "SUCCEEDED", actualUsd: 0, runRef: "" }; };
+  const r = await collect({ asins: niche(), selected: [asin(1)], ratings: [1, 2], cap: 30, confirmed: false, fetcher });
+  assert.equal(calls, 0, "подтверждения не было — платить не за что");
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /подтвержд/i);
+  assert.ok(r.estimate.usd > 0, "но сумму человек уже видит");
+});
+
+test("SC-001 — пустой выбор: источник не вызывается и говорить не о чем", async () => {
+  let calls = 0;
+  const r = await collect({ asins: niche(), selected: [], ratings: [1], cap: 30, confirmed: true, fetcher: async () => { calls++; } });
+  assert.equal(calls, 0);
+  assert.equal(r.ok, false);
+});
+
+test("SC-013 — выбор двух вариантов одной карточки даёт ОДИН товар в платном запросе", async () => {
+  let input = null, calls = 0;
+  const fetcher = async (i) => { calls++; input = i; return { rows: [row(asin(1), "r1", 5)], status: "SUCCEEDED", actualUsd: 0.04, runRef: "x" }; };
+  await collect({ asins: niche(), selected: [asin(1), asin(2)], ratings: [1, 2, 3, 4, 5], cap: 30, confirmed: true, fetcher });
+  assert.equal(calls, 1);
+  assert.deepEqual(input.ASIN_or_URL, [asin(1)], "второй вариант той же карточки в запрос не уходит");
+});
+
+test("по ОДНОМУ значению каждого фильтра: умолчание источника дороже нашего выбора", () => {
+  const i = buildInput({ asins: [asin(1)], ratings: [1, 2], cap: 30, market: "US" });
+  assert.deepEqual(i.filter_by_ratings, ["one_star", "two_star"], "запрашиваем ровно выбранные оценки");
+  assert.deepEqual(i.filter_by_verified_purchase_only, ["all_reviews"]);
+  assert.deepEqual(i.filter_by_mediaType, ["all_contents"]);
+  assert.equal(i.unique_only, true);
+  assert.equal(i.include_personal_data, false, "GDPR: личные данные не запрашиваются никогда");
+  // «все звёзды» одним значением допустимо ТОЛЬКО когда выбраны все пять
+  assert.deepEqual(buildInput({ asins: [asin(1)], ratings: [1, 2, 3, 4, 5], cap: 30 }).filter_by_ratings, ["all_stars"]);
+});
+
+test("разбор: служебный вариант выброшен, типы приведены, дубли отсечены", () => {
+  const rows = [row(asin(1), "r1", 5), row(asin(1), "r1", 5), row(asin(1), "r2", 2)];
+  const p = parseReviews(rows);
+  assert.equal(p.reviews.length, 2, "повтор одного и того же отзыва не удваивается");
+  assert.equal(p.reviews[0].variant, "Цвет: белый", "служебный элемент списка вариантов выброшен");
+  assert.equal(p.reviews[0].rating, 5);
+  assert.equal(p.reviews[0].verified, true);
+  assert.equal(p.products.length, 1);
+  assert.equal(p.products[0].textReviews, 433, "число отзывов С ТЕКСТОМ — отсюда уточняется поправка");
+  assert.equal(p.products[0].collected, 2);
+});
+
+test("разбор: отбор по оценке НА НАШЕЙ стороне — источник может вернуть лишнее, и оно уже оплачено", () => {
+  const rows = [row(asin(1), "r1", 5), row(asin(1), "r2", 2), row(asin(1), "r3", 1)];
+  const p = parseReviews(rows, { ratings: [1, 2] });
+  assert.deepEqual(p.reviews.map((x) => x.rating).sort(), [1, 2]);
+});
+
+test("SC-003 — личные данные: пусто пропускаем, заполненное НАЗЫВАЕМ поимённо", () => {
+  assert.deepEqual(personalLeaks([row(asin(1), "r1", 5)]), [], "проба: пусты в 90 записях из 90");
+  const leaked = row(asin(1), "r2", 4, { Reviewer: "Иван", ReviewerProfileUrl: "https://example.invalid/u" });
+  assert.deepEqual(personalLeaks([leaked]).sort(), ["Reviewer", "ReviewerProfileUrl"]);
+});
+
+test("поправка уточняется ПОПУТНО, без отдельных трат", () => {
+  const p = parseReviews([row(asin(1), "r1", 5)]);
+  const t = textShareFrom(p.products, { [asin(1)]: 1946 });
+  assert.ok(t && t.share > 0.2 && t.share < 0.3, `замер пробы: 433 из 1946 ≈ 0,22, получено ${t?.share}`);
+  assert.equal(t.samples, 1);
+  assert.equal(textShareFrom([], {}), null, "нечего считать — не выдумываем");
+});
+
+test("карточка без отзывов — это НЕ ошибка, и остальные не теряются", async () => {
+  const fetcher = async () => ({ rows: [row(asin(1), "r1", 5)], status: "SUCCEEDED", actualUsd: 0.04, runRef: "x" });
+  const marks = [];
+  const store = {
+    fresh: async () => new Map(),
+    openFetch: async () => "f1",
+    markItem: async (_f, a, s) => marks.push([a, s]),
+    saveReviews: async (l) => l.length,
+    closeFetch: async () => {},
+  };
+  const r = await collect({ asins: niche(), selected: [asin(1), asin(3)], ratings: [1, 2, 3, 4, 5], cap: 30, confirmed: true, fetcher, store });
+  assert.equal(r.ok, true);
+  assert.deepEqual(marks.find((m) => m[0] === asin(3)), [asin(3), "empty"], "вторая карточка — «отзывов нет», не ошибка");
+  assert.deepEqual(marks.find((m) => m[0] === asin(1)), [asin(1), "ok"]);
+});
+
+test("свежесобранное не оплачивается повторно", async () => {
+  let calls = 0;
+  const store = {
+    fresh: async () => new Map([[asin(1), new Date()]]),
+    openFetch: async () => "f1", markItem: async () => {}, saveReviews: async () => 0, closeFetch: async () => {},
+  };
+  const r = await collect({ asins: niche(), selected: [asin(1)], ratings: [1], cap: 30, confirmed: true, store, fetcher: async () => { calls++; } });
+  assert.equal(calls, 0, "всё выбранное уже собрано и свежо — платить не за что");
+  assert.equal(r.nothingToPay, true);
+  assert.equal(r.cached, 1);
+});

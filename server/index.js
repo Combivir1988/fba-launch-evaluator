@@ -18,6 +18,7 @@ import { createIdeas, PLATFORMS } from "./ideas.js";
 import { analyzeStream, configFromEnv } from "./claude.js";
 import { patentScanStream } from "./patents.js";
 import { schemaStream, extractStream, tzStream, promoStream } from "./config-jobs.js";
+import { reviewsStream } from "./reviews.js";
 import { buildTzDocx, tzFileName } from "./tz-docx.js";
 import { buildPatentsDocx, patentsFileName } from "./patents-docx.js";
 import { startJob, getJob, subscribe, cancelJob, runningCount } from "./jobs.js";
@@ -335,6 +336,22 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   app.post("/api/config/extract", authed, limiter, scrapflyReady, jsonBig, configJob("config_extract", extractStream, (b) => (!Array.isArray(b.asins) || !b.asins.length ? "asins обязательны" : !b.schema?.fields?.length ? "schema обязательна" : null)));
   app.post("/api/config/promo", authed, limiter, scrapflyReady, jsonBig, configJob("config_promo", promoStream, (b) => (!Array.isArray(b.asins) || !b.asins.length ? "asins обязательны" : null))); // spec 014: перезагрузка страниц ради промо, без AI
   app.post("/api/config/tz", authed, limiter, jsonMid, configJob("config_tz", tzStream, (b) => (!b.payload || typeof b.payload !== "object" ? "payload обязателен" : null)));
+
+  // ---------- spec 029: настоящие отзывы по выбранным товарам ----------
+  // ПЛАТНАЯ ОПЕРАЦИЯ НА ВНЕШНЕМ СЧЁТЕ, а не кредиты внутреннего сервиса: повтор здесь стоит живых денег.
+  // Поэтому операция входит в реестр (ключ по виду и анализу), и два человека на одном анализе
+  // присоединяются к одному прогону вместо того, чтобы оплатить два.
+  const reviewsReady = (req, res, next) => (cfg.mock || cfg.reviewsKey ? next() : res.status(400).json({ error: "bad_request", message: "Сбор отзывов не настроен: задайте ключ источника на сервере" }));
+  app.post("/api/reviews/collect", authed, limiter, reviewsReady, jsonBig, (req, res) => {
+    const body = req.body || {};
+    if (!Array.isArray(body.asins) || !body.asins.length) return res.status(400).json({ error: "bad_request", message: "asins обязательны" });
+    if (!Array.isArray(body.selected) || !body.selected.length) return res.status(400).json({ error: "bad_request", message: "ничего не выбрано" });
+    if (body.confirmed !== true) return res.status(400).json({ error: "not_confirmed", message: "Сбор платный: нужно подтверждение" });
+    const started = startJob("reviews", (signal) => reviewsStream(body, cfg, { signal }), { niche: String(body.niche || "").slice(0, 60), userId: req.user.id, userName: req.user.name }, { key: keyOf("reviews", body, req), params: paramsOf("reviews", body) });
+    const job = started.job;
+    if (!started.joined) log("info", "reviews job start", { id: job.id, user: req.user.login, cards: body.cards?.length ?? 0, cap: body.cap, market: body.market });
+    return launched(res, req, "reviews", body, started);
+  });
   app.post("/api/patents/docx", authed, jsonMid, async (req, res) => {
     const { scan, meta } = req.body || {};
     if (!scan || !Array.isArray(scan.items)) return res.status(400).json({ error: "bad_request", message: "scan.items обязателен" });

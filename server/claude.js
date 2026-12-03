@@ -26,6 +26,9 @@ export function configFromEnv(env = process.env) {
     provider, openrouterKey, openrouterModel, openrouterModels,
     googleKey: env.GOOGLE_AI_STUDIO_KEY || "", // модели с префиксом aistudio/ идут напрямую в Google AI Studio
     scrapflyKey: env.SCRAPFLY_API_KEY || "", // этап 2 (spec 010): загрузка страниц Amazon; только сервер
+    // spec 029: сбор настоящих отзывов. Ключ живёт ТОЛЬКО здесь и в браузер не попадает никогда —
+    // ни в ответе маршрута, ни в публичной ссылке, ни в автономном HTML (ворота SC-003).
+    reviewsKey: env.APIFY_TOKEN || "",
     openrouterReasoning: env.OPENROUTER_REASONING === "1",
     publicUrl: env.PUBLIC_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : ""),
     schema: VERDICT_SCHEMA,

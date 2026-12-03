@@ -84,12 +84,12 @@ test("сторож: ни один маршрут не заводит работ�
 
   const server = readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
   const routes = live(server, /\bstartJob\s*\(/);
-  assert.equal(routes.length, 3, `в server/index.js ожидалось 3 живых вызова startJob (analyze, patents, configJob на четыре маршрута), найдено ${routes.length}`);
+  assert.equal(routes.length, 4, `в server/index.js ожидалось 4 живых вызова startJob (analyze, patents, configJob на четыре маршрута, reviews — spec 029), найдено ${routes.length}`);
   for (const { n, l } of routes) assert.match(l, /\bkey:\s*keyOf\(/, `server/index.js:${n} заводит работу БЕЗ ключа — правило «одна операция за раз» на этом маршруте не действует`);
 
   const client = readFileSync(new URL("../public/js/ai.js", import.meta.url), "utf8");
   const launches = live(client, /await\s+startJob\s*\(/);
-  assert.equal(launches.length, 3, `в public/js/ai.js ожидалось 3 живых запуска (вердикт, патенты, общий путь этапа 2), найдено ${launches.length}`);
+  assert.equal(launches.length, 4, `в public/js/ai.js ожидалось 4 живых запуска (вердикт, патенты, общий путь этапа 2, сбор отзывов — spec 029), найдено ${launches.length}`);
   for (const { n, l } of launches) assert.match(l, /analysisId/, `public/js/ai.js:${n} запускает работу БЕЗ analysisId — сервер не сможет узнать, что это та же операция`);
 });
 

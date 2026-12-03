@@ -7,9 +7,10 @@ import { toNum } from "/shared/num.js";
 import { mergePoe, upsertPoePart, poePartKey } from "/shared/merge-poe.js";
 import { detectAndParse } from "./files.js";
 import { history, localHistory } from "./history.js";
-import { runAi, runPatentScan, runConfigJob, pendingJob } from "./ai.js";
+import { runAi, runPatentScan, runConfigJob, runReviewsJob, pendingJob } from "./ai.js";
 import { joinedNote } from "./joined-note.js";
 import { configScope, topForSchema, freshListings } from "/shared/config-scope.js";
+import { families as reviewFamilies, recommend as reviewRecommend, estimate as reviewEstimate, payableOf as reviewPayable } from "/shared/reviews-pick.js";
 import { sanitizeSchema, setCell, renameOption, unlistedValues, fillFromText, coverage } from "/shared/config-extract.js";
 import { buildTzPayload } from "/shared/tz-payload.js";
 import { api, goLogin, isLeaving } from "/js/api.js";
@@ -23,7 +24,28 @@ const R = () => window.FBARender;
 const S = { a: newAnalysis(), user: null, baseVersion: null, meta: null, sig: "", aggDirty: false, conflict: null, dirty: false, aiBusy: false, kwShowAll: false, models: [], model: "", modelPatents: "" };
 const modelAi = () => (S.models.includes(S.model) ? S.model : S.models[0] || "");
 const modelPatents = () => (S.models.includes(S.modelPatents) ? S.modelPatents : modelAi());
-const renderOpts = () => ({ static: false, models: S.models, selectedModel: modelAi(), selectedPatentModel: modelPatents(), aiRunning: S.aiBusy, patentsRunning: S.patBusy, configRunning: S.cfgBusy || null, tzRunning: S.tzBusy || null, scrapfly: S.scrapfly, stage: S.stage, onStage: (n) => { S.stage = n; try { localStorage.setItem("fba_stage", String(n)); } catch {} } });
+// ---------- spec 029: выбор товаров для сбора отзывов ----------
+// Состояние ВЫБОРА живёт в браузере, а не в анализе: это не часть отчёта, а управление платной
+// операцией. В публичную ссылку и автономный HTML блок не едет вовсе.
+const RV = { sel: new Set(), stars: [1, 2, 3, 4, 5], cap: 30, quotaLeft: null };
+
+function reviewsPick() {
+  const asins = (S.a?.aggregates?.xray?.asins || S.a?.aggregates?.whole?.xray?.asins || []).filter((x) => x?.asin);
+  if (!asins.length) return null;
+  const cards = reviewFamilies(asins, { selected: [...RV.sel] });
+  const rec = {};
+  for (const r of reviewRecommend(cards)) rec[r.key] = r.why;
+  const chosen = cards.filter((c) => c.chosen);
+  const payable = {};
+  for (const c of cards) payable[c.key] = reviewPayable(c, RV.cap);
+  return {
+    asins: asins.length, cards, recommended: rec, payable,
+    ratings: RV.stars, cap: RV.cap, quotaLeft: RV.quotaLeft,
+    estimate: reviewEstimate(chosen, { ratings: RV.stars, cap: RV.cap }),
+  };
+}
+
+const renderOpts = () => ({ static: false, reviewsPick: reviewsPick(), models: S.models, selectedModel: modelAi(), selectedPatentModel: modelPatents(), aiRunning: S.aiBusy, patentsRunning: S.patBusy, configRunning: S.cfgBusy || null, tzRunning: S.tzBusy || null, scrapfly: S.scrapfly, stage: S.stage, onStage: (n) => { S.stage = n; try { localStorage.setItem("fba_stage", String(n)); } catch {} } });
 const dash = $("#dashboard");
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const toast = (msg, ms = 3200) => { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms); };
@@ -629,6 +651,55 @@ function ensureConfig() { if (!S.a.config) S.a.config = {}; return S.a.config; }
 function renderConfig(ids = ["config", "tz"]) { recompute(); R().update(dash, S.a, renderOpts(), ids); autosave(); }
 function gotoConfig(id = "sec-config") { showTab("analysis"); setStage(2); const el = document.getElementById(id); if (!el || el.classList.contains("hidden")) return toast("Секция появится после загрузки Xray"); el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }
 dash.addEventListener("click", (e) => { const a = e.target.closest("[data-goto]"); if (a) { e.preventDefault(); gotoConfig(a.dataset.goto); } });
+
+// ---------- spec 029: выбор карточек, оценок и предела; запуск сбора ----------
+// Сумма пересчитывается ЗДЕСЬ, из уже загруженной выгрузки, и НИ РАЗУ не обращается к источнику:
+// обращение к платному сервису ради того, чтобы показать цену, само стоило бы денег.
+function redrawReviewsPick() { R().update(dash, S.a, renderOpts(), ["reviews"]); }
+dash.addEventListener("change", (e) => {
+  const card = e.target.closest("[data-review-card]");
+  if (card) {
+    const key = card.dataset.reviewCard;
+    const fam = (reviewsPick()?.cards || []).find((c) => c.key === key);
+    // отмечаем ПРЕДСТАВИТЕЛЯ карточки: в платный запрос уйдёт он, остальные варианты получат его отзывы
+    if (fam) { if (card.checked) RV.sel.add(fam.representative); else for (const m of fam.members) RV.sel.delete(m); }
+    return redrawReviewsPick();
+  }
+  const star = e.target.closest("[data-review-star]");
+  if (star) {
+    const v = Number(star.dataset.reviewStar);
+    RV.stars = star.checked ? [...new Set([...RV.stars, v])].sort((a, b) => a - b) : RV.stars.filter((x) => x !== v);
+    if (!RV.stars.length) RV.stars = [v];           // совсем без оценок собирать нечего
+    return redrawReviewsPick();
+  }
+  const cap = e.target.closest("[data-review-cap]");
+  if (cap) { const n = Math.max(1, Math.min(1000, Number(cap.value) || 30)); RV.cap = n; return redrawReviewsPick(); }
+});
+dash.addEventListener("click", (e) => { if (e.target.closest('[data-action="reviews-collect"]')) startReviewsCollect(); });
+
+async function startReviewsCollect() {
+  const P = reviewsPick(); if (!P || !P.estimate.runnable) return;
+  const chosen = P.cards.filter((c) => c.chosen);
+  const sum = P.estimate.usd.toFixed(2);
+  const budget = Math.max(P.estimate.usd * 1.2, P.estimate.usd + 0.05);
+  // ПОДТВЕРЖДЕНИЕ НАЗЫВАЕТ СУММУ И ПОТОЛОК. Без него не уходит ни одного запроса — ворота SC-001.
+  const ok = confirm("Собрать отзывы по " + chosen.length + " карточкам (оценки " + RV.stars.join(", ") + "\u2605, до " + RV.cap + " на карточку)?"
+    + "\n\nВерхняя граница расхода: $" + sum + ". Обычно спишется меньше."
+    + "\nПотолок, выше которого сбор прервётся: $" + budget.toFixed(2)
+    + "\n\nВарианты одной карточки отдают одни и те же отзывы — платим за карточку один раз.");
+  if (!ok) return;
+  const xr = S.a.aggregates?.xray?.asins || S.a.aggregates?.whole?.xray?.asins || [];
+  try {
+    const done = await runReviewsJob({
+      asins: xr.map((x) => ({ asin: x.asin, parentAsin: x.parentAsin, isVariation: x.isVariation, asinRevenue: x.asinRevenue, asinSales: x.asinSales, reviews: x.reviews, rating: x.rating })),
+      selected: [...RV.sel], cards: chosen.map((c) => c.representative), ratings: RV.stars, cap: RV.cap,
+      market: "US", confirmed: true, budgetUsd: budget, analysisId: S.a.id, niche: S.a.niche,
+    });
+    if (done && done.nothingToPay) { toast("Всё выбранное уже собрано и ещё свежо — платить не за что", 6000); return; }
+    toast("Собрано " + done.collected + " отзывов" + (done.actualUsd !== null && done.actualUsd !== undefined ? " \u00b7 списано $" + Number(done.actualUsd).toFixed(2) + " при оценке $" + sum : ""), 9000);
+    renderAll();
+  } catch (err) { toast("Сбор отзывов не удался: " + err.message, 8000); }
+}
 function configAction(b) {
   const act = b.dataset.action;
   if (act === "config-schema") return startConfigSchema(); if (act === "config-edit") return openSchemaDialog(); if (act === "config-extract") return startConfigExtract(); if (act === "config-fill") return fillCellsFromText();

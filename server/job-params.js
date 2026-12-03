@@ -42,6 +42,16 @@ const BY_TYPE = {
   config_tz: (b) => ({ model: model(b) }),
   analyze: (b) => ({ model: model(b) }),
   patents: (b) => ({ model: model(b), keyword: keyword(b) }),
+  // spec 029: сбор отзывов. СРАВНИВАЮТСЯ КАРТОЧКИ, А НЕ ТОВАРЫ — из одной карточки в платный запрос
+  // уходит один представитель, и два человека, отметившие РАЗНЫЕ варианты одной карточки, запускают
+  // ОДНУ И ТУ ЖЕ операцию. Сравнивай мы отмеченные товары, они разошлись бы, оба прогона запустились
+  // и оба были бы оплачены — а это живые деньги на внешнем счёте, а не кредиты.
+  reviews: (b) => ({
+    cards: Array.isArray(b?.cards) ? [...new Set(b.cards.map((a) => String(a).toUpperCase().trim()))].sort().join(",") : null,
+    ratings: Array.isArray(b?.ratings) ? [...new Set(b.ratings.map(Number))].sort((x, y) => x - y).join(",") : null,
+    cap: Number(b?.cap) || null,
+    market: String(b?.market || "US").toUpperCase(),
+  }),
 };
 
 /** Набор параметров операции. Поля, которых у вида нет, в набор НЕ попадают — иначе сравнение
@@ -51,7 +61,7 @@ export function paramsOf(type, body) {
   return make ? make(body || {}) : {};
 }
 
-const NAMES = { model: "модель", asins: "охват", fields: "схема полей", batchSize: "размер пачки", keyword: "ключевое слово" };
+const NAMES = { model: "модель", asins: "охват", fields: "схема полей", batchSize: "размер пачки", keyword: "ключевое слово", cards: "набор товаров", ratings: "оценки", cap: "предел на товар", market: "рынок" };
 const show = (v) => (v === null || v === undefined || v === "" ? "не задано" : String(v));
 
 /** Расхождения между моими параметрами и теми, с которыми работа уже идёт.

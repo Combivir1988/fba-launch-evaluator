@@ -39,7 +39,12 @@ export function stripNew(results) {
   // productLine — spec 025, ДОБАВОЧНОЕ: предлагаемая товарная линейка ни на что не влияет (ворота SC-003).
   // Оба исключены ДО того, как поле появилось в расчёте: иначе первый же прогон уронит отпечаток,
   // и причину («задето лишнее» или «просто добавилось поле») пришлось бы выяснять задним числом.
-  for (const k of ["entry", "cashflow", "clickPrice", "borderline", "regulatory", "dataNotes", "config", "configScope", "amazon", "priceConfig", "sourceOverlap", "hero", "patentsToChecklist", "stage3", "launchPlan", "marketStructure", "priceDistribution", "productLine"]) delete r[k]; // launchPlan — spec 020, добавочный
+  // reviewsFetch, reviewsByAsin — spec 029, ДОБАВОЧНЫЕ: сводка о собранных отзывах (что и когда собирали,
+  // сколько получено, сколько стоило). Исключены ДО того, как поля появились в расчёте: иначе первый же
+  // прогон уронит отпечаток, и причину («задето лишнее» или «просто добавились поля») пришлось бы
+  // выяснять задним числом. Сами ТЕКСТЫ отзывов в анализе не лежат вовсе — они в отдельных таблицах,
+  // потому что анализ весит до 1994 КБ при пределе около 3 МБ (замер 2026-12-03).
+  for (const k of ["entry", "cashflow", "clickPrice", "borderline", "regulatory", "dataNotes", "config", "configScope", "amazon", "priceConfig", "sourceOverlap", "hero", "patentsToChecklist", "stage3", "launchPlan", "marketStructure", "priceDistribution", "productLine", "reviewsFetch", "reviewsByAsin"]) delete r[k]; // launchPlan — spec 020, добавочный
   if (r.economics) { // spec 020: добавочные поля возвратов — на прежний расчёт не влияют
     delete r.economics.returnRate; delete r.economics.returnSource; delete r.economics.returnCost;
     delete r.economics.netGross; delete r.economics.returnsCounted; delete r.economics.returnRateSuspicious; }
