@@ -20,6 +20,7 @@ import { patentScanStream } from "./patents.js";
 import { schemaStream, extractStream, tzStream, promoStream } from "./config-jobs.js";
 import { reviewsStream } from "./reviews.js";
 import { createReviewsStore } from "./reviews-store.js";
+import { rollUp } from "../shared/reviews-aspects.js";
 import { readQuota } from "./reviews.js";
 import { buildTzDocx, tzFileName } from "./tz-docx.js";
 import { buildPatentsDocx, patentsFileName } from "./patents-docx.js";
@@ -367,13 +368,34 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     const market = String(req.query.market || "US").toUpperCase();
     const asins = String(req.query.asins || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 400);
     try {
-      const [summary, digest, quota] = await Promise.all([
+      // spec 030: `summaries` — ЭТО ОБОБЩЕНИЕ ТОВАРА (сводка источника и признаки),
+      // а `summary` — сводка ПРОГОНОВ сбора из первого выпуска. Имена разные и разводятся нарочно.
+      // Текстов отзывов здесь нет ни в том, ни в другом.
+      const [summary, digest, summaries, quota] = await Promise.all([
         analysisId ? reviewsStore.summary(analysisId) : Promise.resolve(null),
         asins.length ? reviewsStore.digest(asins, market) : Promise.resolve([]),
+        asins.length ? reviewsStore.summaryByAsins(asins, market) : Promise.resolve([]),
         quotaNow(req.query.fresh === "1"),
       ]);
+      // СВОД ПО НИШЕ (US3) СЧИТАЕТ СЕРВЕР, А НЕ БРАУЗЕР. `public/js/render.js` — классический
+      // скрипт без import (он инлайнится в автономный HTML), и правило пришлось бы написать второй раз.
+      const niche = rollUp(summaries.map((x) => (x.aspects || []).map((a) => ({
+        nameRaw: a.name_raw, mentions: a.mentions, positive: a.positive, negative: a.negative,
+        badShare: a.mentions ? a.negative / a.mentions : 0,
+      }))));
       // В ответе только доллары. Ключа здесь нет и быть не может — он не покидает сервер.
-      res.set("Cache-Control", "no-store").json({ summary, digest, quota });
+      res.set("Cache-Control", "no-store").json({ summary, digest, summaries, niche, quota });
+    } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
+  });
+  /** ТЕКСТЫ ОТЗЫВОВ ПО ЯВНОМУ НАЖАТИЮ (FR-027a). Читает НАШУ базу — платный источник
+   *  при показе не вызывается никогда (FR-027b), поэтому здесь нет ни reviewsReady, ни ключа. */
+  app.get("/api/reviews/texts", authed, async (req, res) => {
+    const market = String(req.query.market || "US").toUpperCase();
+    const ids = String(req.query.ids || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 50);
+    if (!ids.length) return res.json({ reviews: [] });
+    try {
+      const reviews = await reviewsStore.textsByIds(ids, market);
+      res.set("Cache-Control", "no-store").json({ reviews });
     } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
   });
   app.post("/api/reviews/collect", authed, limiter, reviewsReady, jsonBig, (req, res) => {

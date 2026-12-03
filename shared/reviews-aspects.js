@@ -76,9 +76,21 @@ export function aspectsOf(list) {
  * маленькому товару тот же вес, что большому, и свод перестал бы описывать рынок.
  */
 export function nicheAspects(summaries) {
+  return rollUp((summaries || []).map((s) => aspectsOf(s?.aspects)));
+}
+
+/**
+ * Тот же свод, но из УЖЕ РАЗОБРАННЫХ признаков (например, прочитанных из базы).
+ *
+ * Отдельная функция, а не второй разборщик: свод по нише рисует браузер, а `public/js/render.js` —
+ * классический скрипт без import (он целиком инлайнится в автономный HTML). Считать свод там
+ * значило бы написать это правило ВТОРОЙ РАЗ и ждать, пока две копии разойдутся. Поэтому
+ * считает сервер — этой самой функцией, проверенной тестами, — а браузер только рисует.
+ */
+export function rollUp(lists) {
   const by = new Map();
-  for (const s of summaries || []) {
-    for (const a of aspectsOf(s?.aspects)) {
+  for (const list of lists || []) {
+    for (const a of list || []) {
       const cur = by.get(a.nameRaw) || { nameRaw: a.nameRaw, mentions: 0, positive: 0, negative: 0, cards: 0 };
       cur.mentions += a.mentions; cur.positive += a.positive; cur.negative += a.negative; cur.cards += 1;
       by.set(a.nameRaw, cur);

@@ -106,3 +106,80 @@ test("D16: у отзывов первого выпуска появился кл
   assert.equal(r.rows.length, 1, "миграция 009 обязана добавить family_key и в review: иначе ОТЗЫВЫ теряются ровно так же, как обобщение");
   assert.equal(r.rows[0].is_nullable, "NO");
 });
+
+// ======================================================================================
+// КРУГОВОЙ ПРОГОН ЧЕРЕЗ ЖИВОЕ ХРАНИЛИЩЕ. Выше проверялись ограничения базы, здесь — что
+// записанное находится, и находится ИМЕННО в тех случаях, ради которых заведён ключ родства.
+// ======================================================================================
+import { createReviewsStore } from "../server/reviews-store.js";
+
+const store = createReviewsStore(db);
+
+const product = (over = {}) => ({
+  asin: "PAID1", familyKey: "FAM9", brand: "TestBrand", title: "Товар",
+  totalRatings: 2002, textReviews: 433, averageRating: 4.3,
+  starShares: { 1: 6, 2: 4, 3: 8, 4: 13, 5: 69 }, customersSay: "сводка источника",
+  aspects: [
+    { aspect_name: "Size(48)", positiv: "9", negativ: "39" },
+    { aspect_name: "Quality(178)", positiv: "145", negativ: "33" },
+    { aspect_name: "Сломанный(10)", positiv: "1", negativ: "2" },   // целостность не сходится — пропуск
+  ],
+  ...over,
+});
+
+test("SC-010: два варианта одной карточки дают ОДНУ запись обобщения, а не две", async () => {
+  await db.query("DELETE FROM review_summary");
+  await store.saveSummary(product({ asin: "PAID1" }), "US");
+  await store.saveSummary(product({ asin: "PAID2" }), "US");   // второй вариант той же карточки
+  const r = await db.query(`SELECT count(*)::int AS n FROM review_summary`);
+  assert.equal(r.rows[0].n, 1, "ключ родства один — запись одна; иначе свод по нише посчитал бы карточку дважды");
+});
+
+test("замещающая запись: признаки переписываются целиком, а не досыпаются (FR-005)", async () => {
+  await db.query("DELETE FROM review_summary");
+  const a = await store.saveSummary(product(), "US");
+  assert.equal(a.aspects, 2, "третий признак не прошёл проверку целостности и в базу не лёг");
+  assert.equal(a.skipped.length, 1);
+  assert.match(a.skipped[0], /1 \+ 2 не равна 10/);
+
+  await store.saveSummary(product({ aspects: [{ aspect_name: "Size(10)", positiv: "1", negativ: "9" }] }), "US");
+  const got = await store.summaryByAsins(["FAM9"], "US");
+  assert.equal(got.length, 1);
+  assert.deepEqual(got[0].aspects.map((x) => x.name_raw), ["Size"],
+    "старый набор признаков — это прошлое состояние товара, а не дополнение к нынешнему");
+});
+
+test("И-15 (D16): обобщение находится по варианту, за который НЕ платили", async () => {
+  await db.query("DELETE FROM review_summary");
+  await store.saveSummary(product({ asin: "PAID1", familyKey: "FAM9" }), "US");
+
+  // в выгрузке лежат оба варианта карточки — находим по родителю
+  assert.equal((await store.summaryByAsins(["FAM9", "OTHER"], "US")).length, 1, "поиск по ключу родства");
+  // оплаченный вариант СНЯТ С ПРОДАЖИ и из новой выгрузки исчез целиком
+  assert.equal((await store.summaryByAsins(["FAM9"], "US")).length, 1,
+    "без ASIN плательщика запись обязана находиться по ключу родства — иначе оплаченное осиротеет");
+  // и наоборот: родителя в срезе нет, зато плательщик есть
+  assert.equal((await store.summaryByAsins(["PAID1"], "US")).length, 1);
+  assert.equal((await store.summaryByAsins(["NOBODY"], "US")).length, 0, "чужое не находится");
+});
+
+test("И-15 для ОТЗЫВОВ: это починка дефекта первого выпуска, а не страховка нового", async () => {
+  await db.query("DELETE FROM review");
+  await store.saveReviews([
+    { asin: "PAID1", familyKey: "FAM9", externalId: "RV1", rating: 2, body: "мало" },
+    { asin: "PAID1", familyKey: "FAM9", externalId: "RV2", rating: 5, body: "хорошо" },
+  ], "US");
+  assert.equal((await store.byAsins(["FAM9"], "US")).length, 2,
+    "отзывы теряются ровно в тех же двух случаях, что и обобщение — миграция 008 родства не хранила вовсе");
+  assert.equal((await store.digest(["FAM9"], "US")).length, 1);
+  assert.equal((await store.byAsins(["PAID1"], "US")).length, 2);
+});
+
+test("доли по звёздам возвращаются как есть — проценты, а не штуки", async () => {
+  await db.query("DELETE FROM review_summary");
+  await store.saveSummary(product(), "US");
+  const [got] = await store.summaryByAsins(["FAM9"], "US");
+  const sum = Object.values(got.star_shares).reduce((a, b) => a + Number(b), 0);
+  assert.equal(sum, 100);
+  assert.equal(got.total_ratings, 2002, "а оценок у товара 2002 — спутать одно с другим нельзя");
+});

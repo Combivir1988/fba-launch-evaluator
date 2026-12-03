@@ -132,8 +132,24 @@ export async function collect({
     throw e;
   }
 
-  const parsed = parseReviews(res.rows, { ratings });
+  // КЛЮЧ РОДСТВА (D16): карта «любой вариант → ключ карточки» строится из тех же families(),
+  // которыми считали оплату. Платим за представителя, а запись принадлежит ВСЕЙ карточке —
+  // иначе смена представителя в новой выгрузке Xray осиротит и отзывы, и обобщение.
+  const familyOf = {};
+  for (const f of fams) for (const m of f.members) familyOf[m] = f.key;
+
+  const parsed = parseReviews(res.rows, { ratings, familyOf });
   const saved = store ? await store.saveReviews(parsed.reviews, market) : 0;
+
+  // ОБОБЩЕНИЕ, ПРИШЕДШЕЕ ВМЕСТЕ С ОТЗЫВАМИ, СОХРАНЯЕТСЯ (ворота SC-001). Оно уже оплачено:
+  // до этой правки оно один раз пролетало мимо экрана и исчезало навсегда.
+  let summaries = 0;
+  const aspectSkips = [];
+  for (const p of parsed.products) {
+    const r = store ? await store.saveSummary(p, market) : null;
+    if (r) { summaries++; aspectSkips.push(...r.skipped); }
+  }
+
   const got = new Map(parsed.products.map((p) => [p.asin, p]));
   for (const f of toPay) {
     const p = got.get(f.representative);
@@ -149,7 +165,7 @@ export async function collect({
 
   return {
     ok: !failed, fetchId, calls: 1,
-    collected: parsed.reviews.length, saved,
+    collected: parsed.reviews.length, saved, summaries, aspectSkips,
     products: parsed.products, leaks: parsed.leaks,
     estimate: est.usd, actualUsd: res.actualUsd, runRef: res.runRef,
     cached: covered.size,
@@ -186,10 +202,13 @@ export async function* reviewsStream(body, cfg, deps = {}) {
   if (out.nothingToPay) { yield { event: "done", data: { nothingToPay: true, cached: out.cached } }; return; }
   // Личные данные источник обязан не присылать. Если прислал — это надо ЗНАТЬ, а не узнавать потом.
   if (out.leaks?.length) yield { event: "status", data: { message: `Источник прислал поля автора (${out.leaks.join(", ")}) — они не сохранены` } };
+  // Признак, не прошедший проверку целостности, НЕ чинится догадкой — но и не исчезает молча.
+  if (out.aspectSkips?.length) yield { event: "status", data: { message: `Признаков пропущено: ${out.aspectSkips.length} (${[...new Set(out.aspectSkips)].slice(0, 3).join("; ")})` } };
   yield { event: "done", data: {
     collected: out.collected, saved: out.saved, cached: out.cached,
     estimate: out.estimate, actualUsd: out.actualUsd, runRef: out.runRef,
-    products: (out.products || []).map((p) => ({ asin: p.asin, collected: p.collected, textReviews: p.textReviews, customersSay: p.customersSay, aspects: p.aspects })),
+    summaries: out.summaries || 0,
+    products: (out.products || []).map((p) => ({ asin: p.asin, familyKey: p.familyKey, collected: p.collected, textReviews: p.textReviews, customersSay: p.customersSay, aspects: p.aspects })),
   } };
 }
 

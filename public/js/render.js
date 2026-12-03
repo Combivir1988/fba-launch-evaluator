@@ -705,8 +705,111 @@
       <p class="muted" style="font-size:.8rem">Показана счётная картина. Сами тексты отзывов лежат на сервере и в отчёт не едут — ни в публичную ссылку, ни в скачанный HTML. Разбор того, о чём именно пишут покупатели, в этот выпуск не входит: пока о содержании говорят только темы POE выше.</p>`;
   }
 
+
+  /** Набор оценок словом (SC-003/FR-016): обобщение, посчитанное по 1–2★, НЕ картина по товару. */
+  function ratingsScope(rs) {
+    const a = [...new Set((rs || []).map(Number))].sort((x, y) => x - y);
+    if (!a.length || a.length === 5) return "по всем оценкам";
+    if (a.every((x) => x <= 2)) return "только по недовольным (" + a.join(", ") + "\u2605)";
+    if (a.every((x) => x >= 4)) return "только по довольным (" + a.join(", ") + "\u2605)";
+    return "по оценкам " + a.join(", ") + "\u2605";
+  }
+
+  const rvLabel = (raw) => (typeof RVLABELS !== "undefined" ? RVLABELS.label(raw) : String(raw || ""));
+  const rvKnown = (raw) => (typeof RVLABELS !== "undefined" ? RVLABELS.known(raw) : true);
+
+  /** Одна строка признака: название, упоминания, хвалят, ругают, доля недовольных. */
+  function aspectRow(a, extra = "") {
+    const bad = a.mentions ? a.negative / a.mentions : 0;
+    const cls = bad >= 0.6 ? "fail" : bad >= 0.35 ? "warn" : "ok";
+    const name = rvLabel(a.name_raw);
+    const orig = rvKnown(a.name_raw) ? "" : ` <small class="muted">(${esc(a.name_raw)})</small>`;
+    return `<tr><td>${esc(name)}${orig}${extra}</td>
+      <td class="num">${fmtN(a.mentions)}</td>
+      <td class="num">${fmtN(a.positive)}</td>
+      <td class="num">${fmtN(a.negative)}</td>
+      <td class="num"><span class="chip ${cls}">${fmtN(bad * 100, 0)} %</span></td></tr>`;
+  }
+
+  const ASPECT_HEAD = `<thead><tr><th>Признак</th><th class="num">Упоминаний</th><th class="num">Хвалят</th><th class="num">Ругают</th><th class="num">Доля недовольных</th></tr></thead>`;
+
+  /**
+   * ОБОБЩЕНИЕ СОБРАННОГО (spec 030). Отвечает на вопрос, ради которого всё затевалось:
+   * ЧТО сломано, у КАКОГО товара и КАК ЧАСТО.
+   *
+   * Признаки приходят ВМЕСТЕ С ОТЗЫВАМИ и уже оплачены; до этого выпуска они один раз пролетали
+   * мимо экрана и исчезали навсегда. Считает их источник по ВСЕМУ товару, а не по тем отзывам,
+   * за которые мы заплатили, — и это обязано быть написано, иначе число читается как наше.
+   *
+   * ТЕКСТОВ ОТЗЫВОВ ЗДЕСЬ НЕТ (SC-011): раздел числовой, тексты раскрываются только по явному
+   * нажатию и только под утверждением, которое они подпирают. В снимок блок не едет вовсе.
+   */
+  function reviewsSummaryBlock(o) {
+    const D = o.reviewsData; if (!D || o.static) return "";
+    const rows = D.summaries || [];
+    if (!rows.length) return "";
+    const niche = D.niche || [];
+    const ins = D.insights || [];
+    const scope = ratingsScope(ins.length ? ins[0].ratings : null);
+
+    const note = `<p class="muted" style="font-size:.8rem">Признаки считает источник по ВСЕМУ товару, а не только по оплаченным отзывам:
+      у товара может быть собрано тридцать отзывов, а признаки посчитаны по сотням. Поэтому они и отвечают на вопрос «что сломано» —
+      ни средняя оценка, ни темы POE этого не показывают.</p>`;
+
+    const nicheTable = niche.length
+      ? `<h4 style="margin-top:.8rem">По всей нише</h4>
+         <div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${niche.map((a) => aspectRow(
+            { name_raw: a.nameRaw, mentions: a.mentions, positive: a.positive, negative: a.negative },
+            a.cards === 1 ? ` <small class="muted">\u00b7 у одного товара</small>` : ` <small class="muted">\u00b7 товаров ${fmtN(a.cards)}</small>`,
+          )).join("")}</tbody></table></div>`
+      : `<div class="notice">Признаков по нише нет: источник не прислал ни одного разбора по признакам.</div>`;
+
+    const insBlock = (fam) => {
+      const mine = ins.filter((x) => x.familyKey === fam);
+      if (!mine.length) return "";
+      return `<div class="rv-ins"><h5>О чём пишут (${esc(scope)})</h5><ul>${mine.map((x, i) => {
+        const id = "rvt-" + esc(fam) + "-" + i;
+        const ids = (x.reviewIds || []).join(",");
+        // ТЕКСТОВ ЗДЕСЬ НЕТ ВООБЩЕ — ни скрытых, ни свёрнутых (ворота SC-011). Скрытый текст
+        // лежит в разметке, находится поиском по странице и попадает в сохранённую копию:
+        // «спрятано» и «отсутствует» — разные вещи, а правило требует второго.
+        // Нажатие подтягивает тексты ИЗ НАШЕЙ БАЗЫ: платный источник при показе не трогается
+        // никогда (FR-027b) — эти отзывы уже оплачены и лежат у нас.
+        return `<li>${x.kind === "praise" ? "\u2795" : "\u2796"} ${esc(x.text)}
+          <small class="muted">\u00b7 отзывов за выводом: ${fmtN(x.support)}</small>
+          ${ids ? `<button type="button" class="linklike rv-open" data-rv="${id}" data-ids="${esc(ids)}">показать отзывы</button>
+          <div class="rv-texts" id="${id}" hidden></div>` : ""}</li>`;
+      }).join("")}</ul></div>`;
+    };
+
+    const card = (r) => {
+      const asp = (r.aspects || []).slice().sort((a, b) =>
+        (b.mentions ? b.negative / b.mentions : 0) - (a.mentions ? a.negative / a.mentions : 0) || b.mentions - a.mentions);
+      const sh = r.star_shares || null;
+      const shLine = sh ? [5, 4, 3, 2, 1].filter((k) => sh[k] !== undefined && sh[k] !== null)
+        .map((k) => `${k}\u2605 ${fmtN(Number(sh[k]), 0)} %`).join(" \u00b7 ") : "";
+      return `<div class="rv-card">
+        <h4>${esc(r.product_title || r.asin)} <small class="muted">${esc(r.brand || "")}</small></h4>
+        <div class="muted" style="font-size:.85rem">оценок ${fmtN(r.total_ratings)} \u00b7 из них с текстом ${fmtN(r.text_reviews)} \u00b7 средняя ${fmtN(r.average_rating, 1)}${shLine ? " \u00b7 " + shLine : ""}</div>
+        <div class="muted" style="font-size:.8rem">обобщение получено ${r.fetched_at ? esc(String(r.fetched_at).slice(0, 10)) : "—"} · товар меняется, и число без даты через полгода врёт молча</div>
+        ${asp.length
+          ? `<div class="tablewrap"><table>${ASPECT_HEAD}<tbody>${asp.map((a) => aspectRow(a)).join("")}</tbody></table></div>`
+          : `<div class="notice">Источник не прислал разбора по признакам для этого товара.</div>`}
+        ${r.customers_say ? `<details class="rv-say"><summary>Сводка мнений источника (по-английски, как пришла)</summary><p><small>${esc(r.customers_say)}</small></p></details>` : ""}
+        ${insBlock(r.family_key)}
+      </div>`;
+    };
+
+    return `<h3 style="margin-top:1rem">Что хвалят и что ругают</h3>
+      <div class="rv-summary">${note}${nicheTable}
+        <h4 style="margin-top:.8rem">По товарам</h4>
+        ${rows.map(card).join("")}
+        <p class="muted" style="font-size:.8rem">Тексты отзывов лежат на сервере и в отчёт не едут. Показать их можно только нажатием под конкретным выводом — и ровно те, на которых он держится.</p>
+      </div>`;
+  }
+
   function secReviews(A, R, o = {}) {
-    const pick = reviewsDigestBlock(o) + reviewsPickBlock(o);
+    const pick = reviewsDigestBlock(o) + reviewsSummaryBlock(o) + reviewsPickBlock(o);
     const p = A.aggregates?.poe?.pdr; if (!p || (!p.negative.length && !p.positive.length)) return pick;
     const li = (t) => `<tr><td>${esc(t.topic)}</td><td class="num">${fmtN(t.pct, 1)} %</td><td class="muted"><small>${t.verbatims.map(esc).join(" · ")}</small></td></tr>`;
     return `<h2>Тональность отзывов (POE) <span class="chip fail">негатив</span><span class="chip ok">позитив</span></h2>

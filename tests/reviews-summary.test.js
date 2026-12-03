@@ -23,12 +23,14 @@ function memStore() {
     markItem: async (...a) => { s.items.push(a); },
     saveReviews: async (list) => { s.reviews.push(...list); return list.length; },
     closeFetch: async (...a) => { s.fetches.push(a); },
-    saveSummary: async (products, market) => { s.summaries.push({ products, market }); },
+    // ЗОВЁТСЯ ПО ОДНОМУ ТОВАРУ — так же, как saveReviews зовётся по одному списку.
+    saveSummary: async (product, market) => { s.summaries.push({ product, market }); return { id: "s" + s.summaries.length, familyKey: product.familyKey, aspects: (product.aspects || []).length, skipped: [] }; },
   };
   return s;
 }
 
-const fakeFetcher = () => async () => ({ items: SAMPLE, usd: 0.5, runUrl: null });
+// Форма ответа источника — та же, что у makeFetcher: rows / status / actualUsd / runRef.
+const fakeFetcher = () => async () => ({ rows: SAMPLE, status: "SUCCEEDED", statusMessage: null, actualUsd: 0.5, runRef: null });
 
 const ASINS = [...new Set(SAMPLE.map((r) => r.ASIN))].map((a) => ({
   asin: a, parentAsin: a, isVariation: false, asinRevenue: 1000, asinSales: 10, reviews: 400, rating: 4.3,
@@ -51,7 +53,7 @@ test("ВОРОТА SC-001: обобщение, пришедшее вместе �
     "обобщение не доехало до хранилища: источник его прислал, а сохранить его не попросил никто. " +
     "Сегодня эти ворота обязаны падать — в этом их смысл.");
 
-  const products = store.summaries.flatMap((x) => x.products || []);
+  const products = store.summaries.map((x) => x.product);
   assert.equal(products.length, ASINS.length, "обобщение обязано быть по каждому товару, по которому платили");
 
   for (const p of products) {
@@ -67,7 +69,7 @@ test("ВОРОТА SC-001: обобщение ПЕРЕЖИВАЕТ переза�
   const store = memStore();
   await runCollect(store);
   // перезагрузка страницы = второе чтение БЕЗ повторного сбора и БЕЗ единого платного запроса
-  const saved = store.summaries.flatMap((x) => x.products || []);
+  const saved = store.summaries.map((x) => x.product);
   assert.ok(saved.length > 0, "после перезагрузки обобщение обязано находиться в хранилище, а не только в событии done");
   const byFamily = new Map(saved.map((p) => [p.familyKey, p]));
   assert.equal(byFamily.size, saved.length, "на товар — ровно одна запись обобщения (И-1)");

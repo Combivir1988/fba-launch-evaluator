@@ -401,3 +401,25 @@ td.promo .chip { font-size: .72rem; padding: 0 .4rem; }
 
 /* spec 027: чужой прогон. Надпись держится до конца работы — её не затирают сообщения о ходе работ. */
 .joined-note { margin: .4rem 0; padding: .45rem .6rem; border-left: 3px solid var(--warn, #c88); background: rgba(200,136,136,.08); font-size: .85rem; line-height: 1.35; }
+
+/* spec 030 — обобщение собранных отзывов.
+   СТИЛЬ ПИШЕТСЯ ВМЕСТЕ С РАЗМЕТКОЙ, И ЭТО НЕ ФОРМАЛЬНОСТЬ: в spec 025 и в spec 029 разметка
+   ставила класс, которого в css не было, тест смотрел в jsdom (css там не применяется)
+   и докладывал, что всё хорошо. Оба раза ошибку нашёл господарь на живом экране. */
+.rv-summary { margin-top: .4rem; }
+.rv-card { border: 1px solid var(--border); border-radius: .5rem; padding: .6rem .7rem; margin-top: .6rem; }
+.rv-card h4 { margin: 0 0 .2rem; }
+.rv-card .tablewrap { margin-top: .4rem; }
+.rv-say { margin-top: .4rem; }
+.rv-say summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
+.rv-ins { margin-top: .5rem; }
+.rv-ins h5 { margin: 0 0 .2rem; }
+.rv-ins > ul { margin: 0; padding-left: 1.1rem; }
+.rv-ins > ul > li { margin-bottom: .35rem; }
+/* ТЕКСТЫ ОТЗЫВОВ СКРЫТЫ, ПОКА ЧЕЛОВЕК ИХ НЕ ЗАПРОСИЛ (FR-027a, ворота SC-011).
+   Правило держится на [hidden]: закрыл — и раздел снова числовой. */
+.rv-texts { margin: .3rem 0 .4rem; padding: .4rem .6rem; border-left: 3px solid var(--border); background: var(--surface-2); }
+.rv-texts[hidden] { display: none; }
+.rv-texts ul { margin: 0; padding-left: 1rem; }
+.rv-texts li { margin-bottom: .3rem; }
+button.linklike { background: none; border: 0; padding: 0 .2rem; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline dotted; }

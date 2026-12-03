@@ -294,7 +294,11 @@ function recompute() { S.a.results = compute(S.a); S.a.status = S.a.ai ? "ai_don
  *  уходил бы по кругу. */
 async function loadReviewsData(force = false) {
   const a = S.a; if (!a) return;
-  const asins = (a.aggregates?.xray?.asins || a.aggregates?.whole?.xray?.asins || []).map((x) => x?.asin).filter(Boolean);
+  const rows = a.aggregates?.xray?.asins || a.aggregates?.whole?.xray?.asins || [];
+  // КЛЮЧИ РОДСТВА ЕДУТ ВМЕСТЕ С ТОВАРАМИ (D16). Платим за один вариант карточки, а он может
+  // исчезнуть из новой выгрузки или не попасть в срез первых 400 — тогда оплаченное найдётся
+  // только по родителю. Срез остаётся: это защита от неподъёмного запроса, а не от родства.
+  const asins = [...new Set(rows.flatMap((x) => [x?.asin, x?.parentAsin]).filter(Boolean))];
   if (!asins.length) return;
   const key = (a.id || "-") + ":" + asins.length;
   if (!force && RV.loadedFor === key) return;
@@ -725,7 +729,37 @@ dash.addEventListener("change", (e) => {
   const cap = e.target.closest("[data-review-cap]");
   if (cap) { const n = Math.max(1, Math.min(1000, Number(cap.value) || 30)); RV.cap = n; return redrawReviewsPick(); }
 });
-dash.addEventListener("click", (e) => { if (e.target.closest('[data-action="reviews-collect"]')) startReviewsCollect(); });
+dash.addEventListener("click", (e) => {
+  if (e.target.closest('[data-action="reviews-collect"]')) return startReviewsCollect();
+  const open = e.target.closest(".rv-open");
+  if (open) return toggleReviewTexts(open);
+});
+
+/**
+ * ПОКАЗ ТЕКСТОВ ОТЗЫВОВ — ТОЛЬКО ПО ЯВНОМУ НАЖАТИЮ (FR-027a, ворота SC-011).
+ *
+ * Тексты не лежат в разметке скрытыми: скрытое находится поиском по странице и уезжает
+ * в сохранённую копию. Они подтягиваются из НАШЕЙ базы в момент нажатия — платный источник
+ * при показе не вызывается никогда (FR-027b), эти отзывы уже оплачены.
+ */
+async function toggleReviewTexts(btn) {
+  const box = document.getElementById(btn.dataset.rv);
+  if (!box) return;
+  if (!box.hidden) { box.hidden = true; box.innerHTML = ""; btn.textContent = "показать отзывы"; return; }
+  btn.disabled = true; btn.textContent = "читаю…";
+  try {
+    const r = await fetch("/api/reviews/texts?market=US&ids=" + encodeURIComponent(btn.dataset.ids || ""),
+      { headers: { "x-requested-with": "fba" } });
+    const list = r.ok ? ((await r.json()).reviews || []) : [];
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    box.innerHTML = list.length
+      ? "<ul>" + list.map((x) => `<li><b>${esc(x.rating)}★</b> ${esc(x.title || "")}<br><small>${esc(x.body || "")}</small></li>`).join("") + "</ul>"
+      : "<p class=\"muted\"><small>Этих отзывов в базе нет: их не собирали или они были удалены.</small></p>";
+    box.hidden = false;
+    btn.textContent = "скрыть отзывы";
+  } catch { box.innerHTML = "<p class=\"muted\"><small>Не удалось прочитать отзывы.</small></p>"; box.hidden = false; }
+  finally { btn.disabled = false; }
+}
 
 async function startReviewsCollect() {
   const P = reviewsPick(); if (!P || !P.estimate.runnable) return;

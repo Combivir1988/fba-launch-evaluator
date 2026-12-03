@@ -11,6 +11,7 @@
 // ТЕКСТЫ ОТЗЫВОВ ЗДЕСЬ, А НЕ В АНАЛИЗЕ: анализ весит до 1994 КБ при пределе около 3 МБ,
 // и история версий хранит его копии. Следствие: в публичную ссылку они не попадают по построению.
 import { randomUUID } from "node:crypto";
+import { aspectsOf, aspectSkipReason } from "../shared/reviews-aspects.js";
 
 /** Свежесть собранного — как у страниц листингов. Единица — ПАРА «карточка + набор оценок»: */
 export const FRESH_DAYS = 30;
@@ -65,11 +66,11 @@ export function createReviewsStore(db) {
     for (const v of list) {
       if (!v?.asin || !v?.externalId) continue;
       const r = await db.query(
-        `INSERT INTO review (id, asin, market, external_id, rating, posted_on, title, body, verified,
+        `INSERT INTO review (id, asin, family_key, market, external_id, rating, posted_on, title, body, verified,
                              variant_asin, variant, helpful, images, country, url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
          ON CONFLICT (asin, market, external_id) DO NOTHING RETURNING id`,
-        [randomUUID(), v.asin, market, v.externalId, v.rating ?? null, v.postedOn ?? null, v.title ?? null,
+        [randomUUID(), v.asin, v.familyKey || v.asin, market, v.externalId, v.rating ?? null, v.postedOn ?? null, v.title ?? null,
           v.body ?? null, v.verified ?? null, v.variantAsin ?? null, v.variant ?? null, v.helpful ?? null,
           JSON.stringify(v.images || []), v.country ?? null, v.url ?? null],
       );
@@ -91,7 +92,7 @@ export function createReviewsStore(db) {
     const r = await db.query(
       `SELECT asin, external_id, rating, posted_on, title, body, verified, variant_asin, variant,
               helpful, images, country, url, fetched_at
-         FROM review WHERE market = $1 AND asin = ANY($2)
+         FROM review WHERE market = $1 AND (asin = ANY($2) OR family_key = ANY($2))
         ORDER BY asin, posted_on DESC NULLS LAST LIMIT $3`,
       [market, asins, limit],
     );
@@ -129,12 +130,104 @@ export function createReviewsStore(db) {
               count(*) FILTER (WHERE verified)::int AS verified,
               count(*) FILTER (WHERE body IS NOT NULL AND body <> '')::int AS with_text,
               min(posted_on)::text AS first_at, max(posted_on)::text AS last_at
-         FROM review WHERE market = $1 AND asin = ANY($2)
+         FROM review WHERE market = $1 AND (asin = ANY($2) OR family_key = ANY($2))
         GROUP BY asin ORDER BY n DESC`,
       [market, asins],
     );
     return r.rows;
   };
 
-  return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, digest, summary };
+
+  /**
+   * СОХРАНЕНИЕ ОБОБЩЕНИЯ, ПРИШЕДШЕГО ВМЕСТЕ С ОТЗЫВАМИ (ворота SC-001).
+   *
+   * До этой правки блок приходил в событии `done` и нигде не сохранялся: перезагрузил
+   * страницу — и оплаченного обобщения нет. Разбирать заново нечего, parseReviews собирает
+   * его целиком — надо просто записать.
+   *
+   * Признаки переписываются ЦЕЛИКОМ (удалить и вставить), а не досыпаются: источник считает
+   * их по всей карточке, и старый набор при новом сборе — это прошлое состояние товара,
+   * а не дополнение к нынешнему. Непрошедшие проверку целостности НЕ чинятся догадкой
+   * и возвращаются с названной причиной.
+   */
+  const saveSummary = async (p, market) => {
+    const familyKey = p?.familyKey || p?.asin;
+    if (!familyKey || !p?.asin) return null;
+    // ОДНОЙ ТРАНЗАКЦИЕЙ: иначе упавшая на середине вставка признаков оставила бы товар
+    // с ПОЛОВИНОЙ разбора — а половина выглядит на экране точно так же, как целое.
+    return db.tx(async (t) => {
+    const r = await t.query(
+      `INSERT INTO review_summary (id, family_key, asin, market, brand, product_title,
+                                   total_ratings, text_reviews, average_rating, star_shares, customers_say)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       ON CONFLICT (family_key, market) DO UPDATE SET
+         asin = EXCLUDED.asin, brand = EXCLUDED.brand, product_title = EXCLUDED.product_title,
+         total_ratings = EXCLUDED.total_ratings, text_reviews = EXCLUDED.text_reviews,
+         average_rating = EXCLUDED.average_rating, star_shares = EXCLUDED.star_shares,
+         customers_say = EXCLUDED.customers_say, fetched_at = now()
+       RETURNING id`,
+      [randomUUID(), familyKey, p.asin, market, p.brand ?? null, p.title ?? null,
+        p.totalRatings ?? null, p.textReviews ?? null, p.averageRating ?? null,
+        p.starShares ? JSON.stringify(p.starShares) : null, p.customersSay ?? null],
+    );
+    const id = r.rows[0].id;
+    await t.query(`DELETE FROM review_aspect WHERE summary_id = $1`, [id]);
+    const good = aspectsOf(p.aspects);
+    for (const a of good) {
+      await t.query(
+        `INSERT INTO review_aspect (id, summary_id, name_raw, mentions, positive, negative)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
+        [randomUUID(), id, a.nameRaw, a.mentions, a.positive, a.negative]);
+    }
+    const skipped = (p.aspects || []).map(aspectSkipReason).filter(Boolean);
+    return { id, familyKey, aspects: good.length, skipped };
+    });
+  };
+
+  /**
+   * ЧТЕНИЕ ОБОБЩЕНИЯ. Поиск идёт по КЛЮЧУ РОДСТВА И по ASIN (D16): представитель карточки
+   * в новой выгрузке Xray может смениться, вариант может из выгрузки исчезнуть, а ниша
+   * может не влезть в срез первых 400 товаров — любой из трёх случаев осиротил бы запись,
+   * если искать только по тому ASIN, за который заплатили.
+   */
+  const summaryByAsins = async (asins, market) => {
+    if (!asins.length) return [];
+    const s = await db.query(
+      `SELECT id, family_key, asin, brand, product_title, total_ratings, text_reviews,
+              average_rating::float8 AS average_rating, star_shares, customers_say, fetched_at
+         FROM review_summary
+        WHERE market = $1 AND (family_key = ANY($2) OR asin = ANY($2))
+        ORDER BY total_ratings DESC NULLS LAST`,
+      [market, asins]);
+    if (!s.rows.length) return [];
+    const a = await db.query(
+      `SELECT summary_id, name_raw, mentions, positive, negative FROM review_aspect WHERE summary_id = ANY($1)`,
+      [s.rows.map((x) => x.id)]);
+    const by = new Map();
+    for (const x of a.rows) {
+      if (!by.has(x.summary_id)) by.set(x.summary_id, []);
+      by.get(x.summary_id).push(x);
+    }
+    return s.rows.map((x) => ({ ...x, aspects: by.get(x.id) || [] }));
+  };
+
+  /**
+   * ТЕКСТЫ ПО ОПОЗНАВАТЕЛЯМ — только по явному нажатию человека (FR-027a).
+   *
+   * Это чтение ИЗ НАШЕЙ БАЗЫ: отзывы уже оплачены, и платный источник здесь не трогается
+   * никогда (FR-027b). Отдаются ровно запрошенные записи и ровно те поля, которые подпирают
+   * вывод, — не «все отзывы товара» и не «последние сто».
+   */
+  const textsByIds = async (ids, market, { limit = 50 } = {}) => {
+    const want = [...new Set((ids || []).filter(Boolean))].slice(0, limit);
+    if (!want.length) return [];
+    const r = await db.query(
+      `SELECT external_id, asin, rating, posted_on, title, body, verified
+         FROM review WHERE market = $1 AND external_id = ANY($2)
+        ORDER BY rating ASC NULLS LAST, posted_on DESC NULLS LAST`,
+      [market, want]);
+    return r.rows;
+  };
+
+  return { fresh, openFetch, markItem, saveReviews, closeFetch, byAsins, digest, summary, saveSummary, summaryByAsins, textsByIds };
 }

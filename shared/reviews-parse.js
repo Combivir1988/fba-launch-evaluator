@@ -13,6 +13,25 @@ export const PERSONAL_FIELDS = ["Reviewer", "ReviewerId", "ReviewerProfileUrl"];
 const str = (v) => (v === null || v === undefined ? null : String(v).trim() || null);
 const numOf = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
+/**
+ * Разбивка по звёздам. ЭТО ПРОЦЕНТЫ, А НЕ ШТУКИ — замер образца 2026-12-03:
+ * {"1":6,"2":4,"3":8,"4":13,"5":69} в сумме даёт ровно 100 при 2002 оценках.
+ * Значения приходят числами, но приводятся явно: соседнее поле «хвалят/ругают»
+ * приходит строками, и полагаться на тип источника здесь нельзя.
+ */
+export function sharesOf(v) {
+  if (!v || typeof v !== "object") return null;
+  const out = {};
+  for (const k of ["1", "2", "3", "4", "5"]) {
+    const n = numOf(v[k] ?? v[Number(k)]);
+    if (n !== null) out[k] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Сумма долей. Около 100 — проценты; около числа оценок — источник сменил форму. */
+export const sharesSum = (s) => (s ? Object.values(s).reduce((a, b) => a + b, 0) : null);
+
 /** Остались ли в ответе личные данные вопреки запрету. Возвращает перечень полей, а не «да/нет»:
  *  знать, ЧТО именно утекло, важнее, чем знать, что что-то утекло. */
 export function personalLeaks(rows) {
@@ -28,10 +47,16 @@ export function personalLeaks(rows) {
  * Разбор. Поля ПРОДУКТА (бренд, название, сводка источника, разбор по признакам) повторяются
  * в каждой строке — берутся из ПЕРВОЙ строки каждой карточки.
  * @param {Array} rows сырые записи источника
- * @param {object} o   { ratings: число[] — какие оценки оставить }
+ * @param {object} o   { ratings: число[] — какие оценки оставить,
+ *                       familyOf: { [asin]: ключ родства } — из families(), см. D16 }
  */
-export function parseReviews(rows, { ratings = null } = {}) {
+export function parseReviews(rows, { ratings = null, familyOf = null } = {}) {
   const want = ratings && ratings.length ? new Set(ratings.map(Number)) : null;
+  // КЛЮЧ РОДСТВА (D16). Платим за один вариант карточки, а представитель карточки в новой
+  // выгрузке Xray может смениться — и запись осиротеет. parentAsin от выручки и от глубины
+  // выгрузки не зависит. Карта приходит снаружи: разбор про выгрузку Xray ничего не знает.
+  // Товар без вариаций — сам себе родитель: ровно то, что отдаёт families().
+  const famOf = (asin) => (familyOf && familyOf[asin]) || asin;
   const byAsin = new Map();
   const reviews = [];
   const seen = new Set();
@@ -41,13 +66,18 @@ export function parseReviews(rows, { ratings = null } = {}) {
     if (!byAsin.has(asin)) {
       byAsin.set(asin, {
         asin,
+        familyKey: famOf(asin),
         brand: str(r?.Brand),
         title: str(r?.ProductTitle),
         // сколько отзывов С ТЕКСТОМ у товара на самом деле — этим уточняется поправка оценки суммы
         textReviews: numOf(r?.RatingTypeTotalReviewsCount),
         totalRatings: numOf(r?.TotalRatings),
         averageRating: numOf(r?.AverageRating),
-        starDistribution: r?.StarDistribution ?? null,
+        // spec 030: это ДОЛИ В ПРОЦЕНТАХ, а не штуки. Замер 2026-12-03:
+        // {"1":6,"2":4,"3":8,"4":13,"5":69} даёт в сумме ровно 100 при 2002 оценках.
+        // Прежнее имя starDistribution об этом молчало, и первый же читатель сложил бы
+        // их как число отзывов — получив правдоподобную ложь, заметить которую было бы некому.
+        starShares: sharesOf(r?.StarDistribution),
         customersSay: str(r?.CustomersSay),
         aspects: Array.isArray(r?.ReviewAspects) ? r.ReviewAspects : [],
         collected: 0,
@@ -64,7 +94,7 @@ export function parseReviews(rows, { ratings = null } = {}) {
     const variant = (Array.isArray(r?.Variant) ? r.Variant : [])
       .map((v) => str(v)).filter((v) => v && !JUNK_VARIANT.test(v)).join(" · ") || null;
     reviews.push({
-      asin, externalId, rating,
+      asin, familyKey: famOf(asin), externalId, rating,
       postedOn: str(r?.ReviewDate),
       title: str(r?.ReviewTitle),
       body: str(r?.ReviewContent),

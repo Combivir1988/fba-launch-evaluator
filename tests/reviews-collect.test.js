@@ -105,6 +105,9 @@ test("карточка без отзывов — это НЕ ошибка, и о
     openFetch: async () => "f1",
     markItem: async (_f, a, s) => marks.push([a, s]),
     saveReviews: async (l) => l.length,
+    // spec 030: сохранение обобщения зовётся СТРОГО, без `?.` — хранилище без него обязано падать
+    // громко, а не терять оплаченное молча (урок $1.31 из spec 029).
+    saveSummary: async () => ({ id: "s1", aspects: 0, skipped: [] }),
     closeFetch: async () => {},
   };
   const r = await collect({ asins: niche(), selected: [asin(1), asin(3)], ratings: [1, 2, 3, 4, 5], cap: 30, confirmed: true, fetcher, store });
@@ -117,7 +120,8 @@ test("свежесобранное не оплачивается повторн�
   let calls = 0;
   const store = {
     fresh: async () => new Map([[asin(1), new Date()]]),
-    openFetch: async () => "f1", markItem: async () => {}, saveReviews: async () => 0, closeFetch: async () => {},
+    openFetch: async () => "f1", markItem: async () => {}, saveReviews: async () => 0,
+    saveSummary: async () => ({ id: "s1", aspects: 0, skipped: [] }), closeFetch: async () => {},
   };
   const r = await collect({ asins: niche(), selected: [asin(1)], ratings: [1], cap: 30, confirmed: true, store, fetcher: async () => { calls++; } });
   assert.equal(calls, 0, "всё выбранное уже собрано и свежо — платить не за что");
