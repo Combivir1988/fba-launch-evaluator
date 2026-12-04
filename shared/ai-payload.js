@@ -5,7 +5,13 @@ import { inBand } from "./price-band.js";
 
 const r2 = (v) => round(v, 2), r3 = (v) => round(v, 3);
 
-export function buildAiPayload(analysis) {
+/**
+ * ВТОРОЙ АРГУМЕНТ — КОНТЕКСТ (приём spec 022 и spec 030): настоящие отзывы покупателей живут
+ * не в анализе, а в своей базе, и приходят в браузер отдельным запросом. Пейлоад собирается
+ * ЗДЕСЬ ЖЕ, в браузере (`public/js/ai.js`), поэтому они уже под рукой — серверной проводки
+ * не требуется, как и у ТЗ.
+ */
+export function buildAiPayload(analysis, ctx = null) {
   const R = analysis.results; if (!R) throw new Error("Сначала рассчитайте дашборд");
   const agg = analysis.aggregates || {}; const inp = analysis.inputs || {};
   const c1 = Object.fromEntries(Object.entries(R.criterion1.items).map(([k, i]) => [k, { value: i.pct ? r3(i.value) : r2(i.value), unit: i.unit, status: i.status, source: i.source, threshold: i.threshold, note: i.note,
@@ -96,6 +102,26 @@ export function buildAiPayload(analysis) {
       summary: agg.poe.nicheSummary, launchPotential: pick(agg.poe.launchPotential, ["productCount", "brandCount", "sellingPartnerCount", "newProductsLaunchedT360", "successfulLaunchesT360", "avgReviewCount", "avgReviewRating", "sponsoredProductsPercentage", "top5BrandsClickShareT360", "top20ProductsClickShareT360", "avgProductPrice", "avgOOSRate"]),
       terms: agg.poe.searchTermMetrics.slice(0, 20).map((t) => ({ term: t.term, svT360: t.svT360, growthYoy: r3(t.growthT360Yoy), conv: r3(t.convT360), clickShare: r3(t.clickShareT360), topClicked: t.topClicked.map((x) => x.asin) })),
       reviews: { negative: agg.poe.pdr.negative, positive: agg.poe.pdr.positive, returns: agg.poe.pdr.returns },
+      // spec 030: НАСТОЯЩИЕ ОТЗЫВЫ ПОКУПАТЕЛЕЙ РЯДОМ С ТЕМАМИ POE.
+      //
+      // Темы POE — около двадцати однословных ярлыков, посчитанных Amazon по ВСЕЙ нише, с
+      // обрывками цитат по семнадцать знаков: видно, ПРО ЧТО говорят, и не видно, ЧТО сломалось.
+      // Гипотезы дифференциации строились ровно на них, и потому выходили общими.
+      //
+      // CustomersSay НЕ уходит (D10): связный текст источника без чисел нечем сверить, и это был
+      // бы пересказ пересказа. Названия признаков уходят ИСХОДНЫЕ АНГЛИЙСКИЕ (D7) — словарь
+      // перевода дело экрана. У каждого утверждения модели стоит ЧИСЛО отзывов под ним: оно
+      // посчитано нами как длина проверенного списка, а не названо моделью.
+      collected: ctx?.reviewsSummary ? {
+        products: ctx.reviewsSummary.products ?? null,
+        aspects: (ctx.reviewsSummary.aspects || []).slice(0, 10).map((a) => ({
+          name: a.name, mentions: a.mentions,
+          complaintSharePct: r2(a.complaintSharePct), negativePct: r2(a.negativePct),
+        })),
+        conclusion: (ctx.reviewsSummary.conclusion || []).slice(0, 4).map((c) => ({ text: c.text, support: c.support })),
+        claims: (ctx.reviewsSummary.claims || []).slice(0, 10).map((c) => ({ text: c.text, support: c.support })),
+        basis: ctx.reviewsSummary.basis || null,
+      } : null,
       insights: Object.fromEntries(Object.entries(agg.poe.insights || {}).map(([k, v]) => [k, String(v).slice(0, 1200)])),
     } : null,
     sqp: agg.sqp ? agg.sqp.rows.slice(0, 15).map((q) => ({ query: q.query, volume: q.volume, purchaseRate: r3(q.purchaseRate) })) : null,

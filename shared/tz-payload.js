@@ -63,6 +63,10 @@ export function buildTzPayload(analysis, ctx = {}) {
         products: ctx.reviewsSummary.products ?? null,
         aspects: (ctx.reviewsSummary.aspects || []).slice(0, 8).map((a) => ({
           name: a.name, positivePct: r2(a.positivePct), negativePct: r2(a.negativePct), mentions: a.mentions,
+          // Какая часть ВСЕХ жалоб ниши пришлась на этот признак: знаменатель один на всю нишу,
+          // и только это число отвечает на вопрос «что ломается чаще всего». Доля внутри
+          // признака (negativePct) отвечает на другой и без первой вводит в заблуждение.
+          complaintSharePct: r2(a.complaintSharePct),
         })),
         // СВЯЗНЫЙ ВЫВОД ИДЁТ В ЗАДАНИЕ РЯДОМ С ПЕРЕЧНЕМ, и каждая фраза несёт число отзывов под
         // собой: в документе, по которому делают товар, фраза без опоры — это пересказ, которому

@@ -62,10 +62,10 @@ export function waitJob(jobId, handlers = {}) {
 }
 
 /** Запуск AI-анализа (или продолжение уже запущенной задачи, если передан resumeJobId). */
-export async function runAi(analysis, { onThinking, onProgress, onMeta, onReconnect, onJoined, effort, model, resumeJobId } = {}) {
+export async function runAi(analysis, { onThinking, onProgress, onMeta, onReconnect, onJoined, effort, model, resumeJobId, context } = {}) {
   let jobId = resumeJobId;
   if (!jobId) {
-    const payload = buildAiPayload(analysis);
+    const payload = buildAiPayload(analysis, context || null);
     const r = await startJob("/api/analyze", { analysisId: analysis.id, niche: analysis.niche, coreKeyword: analysis.coreKeyword, locale: "ru", payload, options: { ...(effort ? { effort } : {}), ...(model ? { model } : {}) } });
     jobId = r.jobId; if (r.joined) onJoined?.(r.joined);
     pendingJob.set(analysis.id, "analyze", { jobId, startedAt: Date.now() });

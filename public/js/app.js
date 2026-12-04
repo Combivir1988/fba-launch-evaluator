@@ -619,7 +619,8 @@ async function startAi(resumeJobId = null) {
   const prog = $("#ai-progress"), status = $("#ai-status");
   if (prog) { prog.classList.remove("hidden"); prog.textContent = ""; } if (status) status.textContent = resumeJobId ? "продолжаю задачу после перезагрузки…" : `запрос… (${chosen || "модель по умолчанию"})`;
   try {
-    const ai = await runAi(S.a, { model: chosen || undefined, resumeJobId,
+    // ТЕ ЖЕ ФАКТЫ, ЧТО И В ТЗ: собранные отзывы приходят отдельным запросом и живут в RV.data.
+    const ai = await runAi(S.a, { model: chosen || undefined, resumeJobId, context: tzContext(),
       onJoined: (j) => showJoined("#ai-status", j),
       onMeta: (m) => { if (status) status.textContent = `модель ${m.model}…`; },
       onThinking: (t) => { if (prog) { prog.textContent += t; prog.scrollTop = prog.scrollHeight; } },
@@ -764,6 +765,10 @@ function tzContext() {
         name: a.nameRaw,
         positivePct: a.mentions ? a.positive / a.mentions * 100 : null,
         negativePct: a.mentions ? a.negative / a.mentions * 100 : null,
+        // ДОЛЯ ВСЕХ ЖАЛОБ — знаменатель один на всю нишу, и только по ней строки сравнимы между
+        // собой. Без неё модель повторила бы ошибку, которую владелец нашёл на экране 2026-12-03:
+        // три жалобы с их 43 % выглядели важнее сорока одной с её 26 %.
+        complaintSharePct: (a.complaintShare ?? 0) * 100,
         mentions: a.mentions,
       })),
       conclusion: insights.filter((x) => x.kind === "summary").map((x) => ({ text: x.text, support: x.support })),

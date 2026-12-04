@@ -95,7 +95,12 @@ test("ВОРОТА SC-004: контрольный отпечаток НЕ СУЖ
 });
 
 test("ВОРОТА SC-004: расчёт не знает слов обобщения — оно живёт в базе, а не в результатах", () => {
-  const files = ["compute.js", "ai-payload.js"];
+  // ai-payload.js ИЗ ЭТОГО СПИСКА УБРАН 2026-12-04: владелец отменил FR-028a, и собранные отзывы
+  // теперь уходят в AI-вердикт сознательно. SC-004 от этого не слабеет — он про РЕЗУЛЬТАТЫ
+  // РАСЧЁТА (вердикт по правилам, Критерий 1, Scorecard, экономика), а пейлоад модели в них
+  // не входит и контрольный отпечаток не двигает. Запрет на сам текст отзывов держит
+  // отдельный тест в reviews-tz.test.js.
+  const files = ["compute.js"];
   for (const f of files) {
     const src = readFileSync(new URL(`../shared/${f}`, import.meta.url), "utf8");
     for (const w of ["reviewSummary", "reviewAspect", "reviewInsight", "customersSay", "badShare"]) {
