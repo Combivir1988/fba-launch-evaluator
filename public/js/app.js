@@ -763,6 +763,10 @@ function tzContext() {
       products: summaries.length,
       aspects: niche.map((a) => ({
         name: a.nameRaw,
+        // РУССКОЕ НАЗВАНИЕ ЕДЕТ РЯДОМ С ИСХОДНЫМ. Вердикт читает человек по-русски, и
+        // «Jamming/Clogging» в русской фразе — такой же мусор, как имя поля из кода.
+        // В ТЗ уходит ТОЛЬКО исходное (D7): его читает производитель, и перевод там вреден.
+        nameRu: (typeof RVLABELS !== "undefined" ? RVLABELS.label(a.nameRaw) : a.nameRaw),
         positivePct: a.mentions ? a.positive / a.mentions * 100 : null,
         negativePct: a.mentions ? a.negative / a.mentions * 100 : null,
         // ДОЛЯ ВСЕХ ЖАЛОБ — знаменатель один на всю нишу, и только по ней строки сравнимы между

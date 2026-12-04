@@ -102,27 +102,31 @@ export function buildAiPayload(analysis, ctx = null) {
       summary: agg.poe.nicheSummary, launchPotential: pick(agg.poe.launchPotential, ["productCount", "brandCount", "sellingPartnerCount", "newProductsLaunchedT360", "successfulLaunchesT360", "avgReviewCount", "avgReviewRating", "sponsoredProductsPercentage", "top5BrandsClickShareT360", "top20ProductsClickShareT360", "avgProductPrice", "avgOOSRate"]),
       terms: agg.poe.searchTermMetrics.slice(0, 20).map((t) => ({ term: t.term, svT360: t.svT360, growthYoy: r3(t.growthT360Yoy), conv: r3(t.convT360), clickShare: r3(t.clickShareT360), topClicked: t.topClicked.map((x) => x.asin) })),
       reviews: { negative: agg.poe.pdr.negative, positive: agg.poe.pdr.positive, returns: agg.poe.pdr.returns },
-      // spec 030: НАСТОЯЩИЕ ОТЗЫВЫ ПОКУПАТЕЛЕЙ РЯДОМ С ТЕМАМИ POE.
-      //
-      // Темы POE — около двадцати однословных ярлыков, посчитанных Amazon по ВСЕЙ нише, с
-      // обрывками цитат по семнадцать знаков: видно, ПРО ЧТО говорят, и не видно, ЧТО сломалось.
-      // Гипотезы дифференциации строились ровно на них, и потому выходили общими.
-      //
-      // CustomersSay НЕ уходит (D10): связный текст источника без чисел нечем сверить, и это был
-      // бы пересказ пересказа. Названия признаков уходят ИСХОДНЫЕ АНГЛИЙСКИЕ (D7) — словарь
-      // перевода дело экрана. У каждого утверждения модели стоит ЧИСЛО отзывов под ним: оно
-      // посчитано нами как длина проверенного списка, а не названо моделью.
-      collected: ctx?.reviewsSummary ? {
-        products: ctx.reviewsSummary.products ?? null,
-        aspects: (ctx.reviewsSummary.aspects || []).slice(0, 10).map((a) => ({
-          name: a.name, mentions: a.mentions,
-          complaintSharePct: r2(a.complaintSharePct), negativePct: r2(a.negativePct),
-        })),
-        conclusion: (ctx.reviewsSummary.conclusion || []).slice(0, 4).map((c) => ({ text: c.text, support: c.support })),
-        claims: (ctx.reviewsSummary.claims || []).slice(0, 10).map((c) => ({ text: c.text, support: c.support })),
-        basis: ctx.reviewsSummary.basis || null,
-      } : null,
       insights: Object.fromEntries(Object.entries(agg.poe.insights || {}).map(([k, v]) => [k, String(v).slice(0, 1200)])),
+    } : null,
+    // НАСТОЯЩИЕ ОТЗЫВЫ ПОКУПАТЕЛЕЙ — ОТДЕЛЬНЫЙ РАЗДЕЛ ВЕРХНЕГО УРОВНЯ, А НЕ ЧАСТЬ POE.
+    //
+    // ПЕРВАЯ РЕДАКЦИЯ (2026-12-04) положила их ВНУТРЬ poe, и модель честно ссылалась на них
+    // как на «poe.collected» — на экране это читалось как «вывод из POE», то есть ровно
+    // наоборот. Владелец так и прочитал: «у гіпотезах все одно залишились висновки тільки
+    // з пое». Данные были из собранных отзывов, а подпись говорила обратное.
+    //
+    // Это РАЗНЫЕ источники: POE — ярлыки, посчитанные Amazon по всей нише; здесь — отзывы,
+    // купленные нами поштучно. Складывать их в одно дерево значит путать их происхождение.
+    //
+    // CustomersSay НЕ уходит (D10): связный текст источника без чисел нечем сверить.
+    // Названия признаков уходят и по-русски: вердикт читает человек, и английское
+    // «Jamming/Clogging» в русской фразе — такой же мусор, как имя поля.
+    realReviews: ctx?.reviewsSummary ? {
+      note: "настоящие отзывы покупателей, собранные приложением поштучно; это НЕ темы POE — у каждого утверждения названо число отзывов под ним, посчитанное приложением",
+      products: ctx.reviewsSummary.products ?? null,
+      aspects: (ctx.reviewsSummary.aspects || []).slice(0, 10).map((a) => ({
+        name: a.nameRu || a.name, nameEn: a.name, mentions: a.mentions,
+        complaintSharePct: r2(a.complaintSharePct), negativePct: r2(a.negativePct),
+      })),
+      conclusion: (ctx.reviewsSummary.conclusion || []).slice(0, 4).map((c) => ({ text: c.text, support: c.support })),
+      claims: (ctx.reviewsSummary.claims || []).slice(0, 10).map((c) => ({ text: c.text, support: c.support })),
+      basis: ctx.reviewsSummary.basis || null,
     } : null,
     sqp: agg.sqp ? agg.sqp.rows.slice(0, 15).map((q) => ({ query: q.query, volume: q.volume, purchaseRate: r3(q.purchaseRate) })) : null,
   };

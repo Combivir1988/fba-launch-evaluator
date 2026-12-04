@@ -114,6 +114,36 @@ test("СТОРОЖ ПРОВОДКИ: браузер передаёт конте�
   assert.match(ai, /buildAiPayload\(analysis, context \|\| null\)/, "контекст обязан доехать до сборки фактов");
 });
 
+test("НАСТОЯЩИЕ ОТЗЫВЫ — ОТДЕЛЬНЫЙ РАЗДЕЛ, А НЕ ВЕТКА POE", () => {
+  // ЖИВОЙ СЛУЧАЙ 2026-12-04. Первая редакция положила их ВНУТРЬ poe, и модель честно ссылалась
+  // на них как на «poe.collected». Владелец прочитал это как «вывод из POE» и сказал: «у гіпотезах
+  // все одно залишились висновки тільки з пое, з зібраних там немає». Данные были из собранных
+  // отзывов — врала подпись. Источники разные, и дерево фактов обязано это показывать.
+  const src = readFileSync(new URL("../shared/ai-payload.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("export function buildAiPayload"));
+  const poe = body.slice(body.indexOf("poe: agg.poe ?"), body.indexOf("realReviews:"));
+  assert.ok(!poe.includes("ctx?.reviewsSummary"),
+    "собранные отзывы снова лежат внутри ветки poe: модель будет называть их «poe.…», и человек прочтёт это как POE");
+  assert.match(body, /^\s*realReviews: ctx\?\.reviewsSummary/m,
+    "настоящие отзывы обязаны быть разделом ВЕРХНЕГО уровня, рядом с poe, а не внутри него");
+  assert.match(body, /name: a\.nameRu \|\| a\.name/,
+    "в вердикт названия признаков обязаны уходить по-русски: его читает человек");
+});
+
+test("СТОРОЖ ЯЗЫКА: промпт вердикта запрещает имена полей JSON в тексте", () => {
+  // В промпте ТЗ такой запрет есть с spec 010 и появился не от хорошей жизни. В промпте вердикта
+  // его НЕ БЫЛО, и первый же прогон с новыми фактами выдал на экран «poe.collected»,
+  // «complaintSharePct», «negativePct», «claims» — владелец увидел это сразу.
+  const src = readFileSync(new URL("../server/prompt.js", import.meta.url), "utf8");
+  assert.match(src, /ЯЗЫК/, "в промпте вердикта обязано быть правило о языке");
+  for (const w of ["complaintSharePct", "realReviews"]) {
+    assert.ok(src.includes(w), `правило обязано назвать запрещённое имя ${w} прямо: общих слов модель не слышит`);
+  }
+  assert.match(src, /ЗАПРЕЩЕНО/, "запрет обязан быть запретом, а не пожеланием");
+  assert.match(src, /по-русски|ПО-РУССКИ/, "названия признаков в тексте обязаны быть русскими");
+});
+
+
 test("КЛЮЧ ОПЕРАЦИИ spec 027 НЕ ЛОМАЕТСЯ: вердикт сравнивает только модель", () => {
   const src = readFileSync(new URL("../server/job-params.js", import.meta.url), "utf8");
   assert.match(src, /analyze:\s*\(b\)\s*=>\s*\(\{\s*model:\s*model\(b\)\s*\}\)/,
