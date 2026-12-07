@@ -9,6 +9,7 @@
 //     а не наличием проверки в коде.
 import { families, estimate, payableOf } from "../shared/reviews-pick.js";
 import { parseReviews } from "../shared/reviews-parse.js";
+import { diagnoseRunLog, failureText } from "./reviews-diagnose.js";
 
 const ACTOR = "delicious_zebu~amazon-reviews-scraper-with-advanced-filters";
 const API = "https://api.apify.com/v2";
@@ -87,8 +88,19 @@ export function makeFetcher(token) {
       const d = await fetch(`${API}/datasets/${cur.defaultDatasetId}/items?clean=1&limit=5000`, { headers: { Authorization: `Bearer ${token}` }, signal });
       if (d.ok) rows = await d.json();
     }
+    // ЖУРНАЛ ЧИТАЕТСЯ, ТОЛЬКО ЕСЛИ НЕ ПРИШЛО НИЧЕГО, И ЭТО ЧТЕНИЕ БЕСПЛАТНО.
+    // Иначе причина отказа остаётся у источника, а человеку достаётся догадка — и он платит
+    // стартовую плату за второй такой же прогон (живой случай 2026-12-07: два за две минуты).
+    let log = "";
+    if (!Array.isArray(rows) || !rows.length) {
+      try {
+        const lg = await fetch(`${API}/actor-runs/${started.id}/log`, { headers: { Authorization: `Bearer ${token}` }, signal });
+        if (lg.ok) log = (await lg.text()).slice(-60000);
+      } catch { /* журнал — пояснение, а не условие: без него сбор остаётся сбором */ }
+    }
     return {
       rows: Array.isArray(rows) ? rows : [],
+      log,
       status: cur.status,
       statusMessage: cur.statusMessage ?? null,
       actualUsd: cur.usageTotalUsd ?? null,
@@ -152,9 +164,10 @@ export async function collect({
 
   const got = new Map(parsed.products.map((p) => [p.asin, p]));
   let empties = 0;
+  const emptyAsins = [];
   for (const f of toPay) {
     const p = got.get(f.representative);
-    if (!p) { empties++; await store?.markItem(fetchId, f.representative, "empty", { reason: "источник не вернул отзывов" }); }
+    if (!p) { empties++; emptyAsins.push(f.representative); }
     else await store?.markItem(fetchId, f.representative, "ok", { collected: p.collected });
   }
   const failed = res.status !== "SUCCEEDED";
@@ -175,9 +188,20 @@ export async function collect({
   // Правило узкое НАРОЧНО: пусто у ЧАСТИ карточек — это нормальная жизнь (у товара может не
   // быть отзывов 1–2★). Пусто у ВСЕХ — это отказ источника, и его надо называть отказом.
   const nothing = !failed && toPay.length > 0 && empties === toPay.length;
-  const reason = nothing
-    ? "источник вернул ноль отзывов по всем карточкам — похоже на защиту Amazon; за отзывы не списано"
-    : null;
+  // ПРИЧИНА БЕРЁТСЯ ИЗ ЖУРНАЛА ИСТОЧНИКА, А НЕ УГАДЫВАЕТСЯ. Прежний текст говорил «похоже на
+  // защиту Amazon» — догадка, по которой человек нажимает ещё раз и платит снова.
+  const diag = nothing ? diagnoseRunLog(res.log) : null;
+  const reason = nothing ? failureText(diag, toPay.length) : null;
+  // Строки прогона получают ТУ ЖЕ причину, что и прогон целиком: «источник не вернул
+  // отзывов» при живом товаре — это неправда, а не неточность.
+  const blockedSet = new Set([...(diag?.blocked || []), ...(diag?.unreadable || [])]);
+  for (const asin of emptyAsins) {
+    const why = blockedSet.has(asin) ? "Amazon не пустил источник к странице отзывов"
+      : diag?.notFound?.includes(asin) ? "источник не нашёл товар на Amazon"
+      : diag?.riskMarkers ? "отзывов не вернулось; в этом прогоне Amazon включил защиту"
+      : "источник не вернул отзывов";
+    await store?.markItem(fetchId, asin, "empty", { reason: why });
+  }
   await store?.closeFetch(fetchId, {
     // `empty` в схеме прогона нет (миграция 008 допускает running/done/failed), и заводить его
     // миграцией ради одного слова дороже, чем назвать вещи своими именами: сбор не состоялся.
@@ -188,6 +212,7 @@ export async function collect({
 
   return {
     ok: !failed, nothingReturned: nothing, emptyCards: empties, fetchId, calls: 1,
+    blockedCards: blockedSet.size, failReason: reason,
     collected: parsed.reviews.length, saved, summaries, aspectSkips,
     products: parsed.products, leaks: parsed.leaks,
     estimate: est.usd, actualUsd: res.actualUsd, runRef: res.runRef,
@@ -229,6 +254,8 @@ export async function* reviewsStream(body, cfg, deps = {}) {
   if (out.aspectSkips?.length) yield { event: "status", data: { message: `Признаков пропущено: ${out.aspectSkips.length} (${[...new Set(out.aspectSkips)].slice(0, 3).join("; ")})` } };
   yield { event: "done", data: {
     nothingReturned: out.nothingReturned || false, emptyCards: out.emptyCards || 0,
+    // Причина отказа едет НАРУЖУ: она посчитана по журналу источника, и браузеру её не вывести.
+    failReason: out.failReason || null, blockedCards: out.blockedCards || 0,
     collected: out.collected, saved: out.saved, cached: out.cached,
     estimate: out.estimate, actualUsd: out.actualUsd, runRef: out.runRef,
     summaries: out.summaries || 0,
