@@ -607,7 +607,7 @@ function renderChallengerUser() {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- AI ----------
-dash.addEventListener("click", (e) => { const b = e.target.closest('[data-action="ai"]'); if (b) startAi(); const cb = e.target.closest("[data-action^=\"config-\"], [data-action^=\"tz-\"], [data-action=\"price-apply\"]"); if (cb) return configAction(cb); const pb = e.target.closest('[data-action="patents"]'); if (pb) startPatentScan(); const sb = e.target.closest('[data-action="settings"]'); if (sb) { e.preventDefault(); showTab("settings"); } });
+dash.addEventListener("click", (e) => { const b = e.target.closest('[data-action="ai"]'); if (b) startAi(); const cb = e.target.closest("[data-action^=\"config-\"], [data-action^=\"tz-\"], [data-action=\"price-apply\"]"); if (cb) return configAction(cb); const pd = e.target.closest('[data-action="patents-docx"]'); if (pd) return downloadPatentsDocx(); const pb = e.target.closest('[data-action="patents"]'); if (pb) startPatentScan(); const sb = e.target.closest('[data-action="settings"]'); if (sb) { e.preventDefault(); showTab("settings"); } });
 $("#btn-patents").addEventListener("click", () => startPatentScan());
 $("#btn-ai").addEventListener("click", () => startAi());
 async function startAi(resumeJobId = null) {
@@ -947,7 +947,7 @@ async function startReviewsCollect() {
 function configAction(b) {
   const act = b.dataset.action;
   if (act === "config-schema") return startConfigSchema(); if (act === "config-edit") return openSchemaDialog(); if (act === "config-extract") return startConfigExtract(); if (act === "config-fill") return fillCellsFromText();
-  if (act === "config-tz") return startConfigTz(); if (act === "tz-docx") return downloadTzDocx(); if (act === "patents-docx") return downloadPatentsDocx(); if (act === "config-promo") return startConfigPromo();
+  if (act === "config-tz") return startConfigTz(); if (act === "tz-docx") return downloadTzDocx(); if (act === "config-promo") return startConfigPromo();
   if (act === "price-apply") { const v = Number(b.dataset.price); if (!Number.isFinite(v)) return; S.a.inputs.price = Math.round(v * 100) / 100; markDirty(); renderAll(); return toast(`Цена ${S.a.inputs.price.toFixed(2)} $ подставлена в экономику — Gate 1/2, ROI, бюджет и деньги по месяцам пересчитаны`, 6000); }
   const T = S.a.config?.tz; if (!T) return;
   if (act === "tz-add") T.rows.push({ section: "конструкция", param: "", requirement: "", rationale: "", priority: "should", source: "вручную", unverified: false });
@@ -1024,8 +1024,9 @@ async function downloadPatentsDocx() {
     const r = await fetch("/api/patents/docx", { method: "POST", credentials: "same-origin", headers: JSON_H,
       body: JSON.stringify({ scan, meta: { niche: S.a.niche, coreKeyword: S.a.coreKeyword, date: new Date().toISOString().slice(0, 10) } }) });
     if (r.status === 401) return goLogin(); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "HTTP " + r.status);
-    const blob = await r.blob(); const name = (r.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "patents.docx";
-    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+    const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "")?.[1] || "patents.docx";
+    // ТОТ ЖЕ путь скачивания, что и у ТЗ: собственная копия не добавляла ссылку в документ и гасила её тут же.
+    download(name, await r.blob());
     toast("Патентный ландшафт скачан: " + name, 6000);
   } catch (e) { console.error(e); toast("Не удалось скачать ландшафт: " + e.message, 7000); }
 }
