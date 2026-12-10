@@ -1,6 +1,6 @@
 // Экспорт: JSON анализа/истории и автономный HTML (inline CSS + Chart.js + render.js + данные).
 import { slug, fileStamp } from "/shared/analysis.js";
-import { stripStage3, stripProductLine } from "/shared/share-snapshot.js";
+import { stripStage3, stripProductLine, stripVendor } from "/shared/share-snapshot.js";
 
 export function download(name, content, type = "application/json") {
   const blob = content instanceof Blob ? content : new Blob([content], { type });
@@ -33,6 +33,20 @@ export async function buildStandaloneHtml(analysis, opts = {}) {
   analysis = stripStage3({ ...analysis, results: analysis?.results ? { ...analysis.results } : analysis?.results });
   // Предлагаемая линейка (spec 025, FR-018) — тоже замысел своего товара: в файл не кладётся.
   analysis = stripProductLine(analysis);
+  // Скачанный файл уходит наружу так же, как публичная ссылка, поэтому правило ОДНО (spec 031, FR-017):
+  // второе место правды означало бы, что ссылка чистая, а файл рядом с ней — нет.
+  //
+  // ВЕТКИ КОПИРУЮТСЯ ПЕРЕД ЧИСТКОЙ, И ЭТО НЕ ПЕДАНТИЗМ. Выше стоит ПОВЕРХНОСТНАЯ копия, то есть
+  // analysis.ai здесь — ТОТ ЖЕ объект, что в открытом анализе. Чистка «на месте» стёрла бы ai.model
+  // в живом документе, а следующее сохранение унесло бы пустое поле В БАЗУ — НАВСЕГДА. Скрывать
+  // полагается на показе, а не в хранении (решение владельца: названия нужны ему и нужны для разбора).
+  const copyOf = (o) => (o && typeof o === "object" ? { ...o } : o);
+  analysis = stripVendor({
+    ...analysis,
+    ai: copyOf(analysis?.ai),
+    patents: copyOf(analysis?.patents),
+    config: analysis?.config ? { ...analysis.config, schema: copyOf(analysis.config.schema), table: copyOf(analysis.config.table), tz: copyOf(analysis.config.tz) } : analysis?.config,
+  });
   const ropts = { ...opts, static: true };
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>FBA · ${esc(analysis.niche || "анализ")} · ${fileStamp()}</title><style>${css}</style></head>

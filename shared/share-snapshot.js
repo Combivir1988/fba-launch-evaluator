@@ -104,7 +104,9 @@ function redactEconomics(a, source) {
   if (a.ai) {
     for (const g of a.ai.gates || []) if (ECON_GATE.test(String(g.gate || ""))) { g.reasoning = HIDDEN_NOTE; redactions++; }
     walkStrings(a.ai, (s, path) => {
-      if (["verdict", "decisiveGate", "model", "provider", "createdAt", "staleSince", "jobId", "priority", "status", "gate"].includes(path[path.length - 1])) return s;
+      // "model" и "provider" из перечня УБРАНЫ (spec 031): этих полей в снимке больше нет вовсе,
+      // и оставлять их в списке «не чистить» значило бы хранить правило про несуществующее поле.
+      if (["verdict", "decisiveGate", "createdAt", "staleSince", "jobId", "priority", "status", "gate"].includes(path[path.length - 1])) return s;
       const r = scrubText(s, { lexicon: true, valueRe }); redactions += r.removed; return r.removed ? (r.text || HIDDEN_NOTE) : s;
     });
     if (ECON_GATE.test(String(a.ai.decisiveGate || "")) && /\d/.test(a.ai.decisiveGate)) a.ai.decisiveGate = String(a.ai.decisiveGate).split(/[:—(]/)[0].trim();
@@ -128,6 +130,7 @@ export function buildSnapshot(analysis, { mode = "full", preparedBy = "", snapsh
   if (a.config?.tz) { a.config = { ...a.config }; delete a.config.tz; } // ТЗ производителю в публичную ссылку не попадает (spec 010, FR-006)
   stripStage3(a); // этап 3 целиком внутренний (spec 017, FR-011)
   stripProductLine(a); // предлагаемая линейка — замысел своего товара (spec 025, FR-018)
+  stripVendor(a); // на чём работает приложение, наружу не отдаётся (spec 031, FR-016)
   a.id = "share"; delete a.status;
   let redactions = 0; const hidden = [];
   if (mode === "no_economics") { redactions = redactEconomics(a, analysis); hidden.push("economics", "budget", "cashflow"); }
@@ -137,6 +140,36 @@ export function buildSnapshot(analysis, { mode = "full", preparedBy = "", snapsh
 /** Для тестов и серверной самопроверки: какие «закупочные» значения всё ещё встречаются в снимке (в идеале — пусто). */
 /** Этап 3 наружу не отдаётся совсем: вырезаем документ листинга и его расчёт ИЗ ДАННЫХ, а не прячем при показе.
  *  Нужен и публичной ссылке, и автономному HTML — тот кладёт в файл весь документ анализа целиком. */
+/** На чём работает приложение, наружу не отдаётся вовсе (spec 031, FR-016…FR-019).
+ *
+ *  ДВЕ ТОЧКИ ВЫЗОВА, И ВТОРАЯ — ТА, РАДИ КОТОРОЙ ВСЁ. Снимок строится НА СЕРВЕРЕ в момент создания
+ *  и лежит в базе сжатым (server/shares.js), поэтому ссылки, выданные ДО этой работы, уже несут
+ *  название модели В ДАННЫХ. Правка одного перечня ключей вылечила бы только новые ссылки.
+ *  Поэтому: здесь — при создании, и ещё раз в getPublic — при отдаче. Вторая точка делает требование
+ *  правдой для УЖЕ ВЫДАННЫХ ссылок, и при этом НИ ОДНОЙ ЗАПИСИ В БАЗУ не делается.
+ *
+ *  Что остаётся намеренно: сам блок ИИ, его вердикт и дата. Скрыто КАКОЙ ИИ работал, а не то, что он
+ *  работал: вычистив всё, мы заставили бы читателя думать, что текст вердикта писал человек.
+ *
+ *  Принимает и снимок целиком (с обёрткой `analysis`), и голый анализ: точки вызова разные,
+ *  а правило одно — второе место правды здесь означало бы разное поведение у ссылки и у файла.
+ */
+export function stripVendor(x) {
+  if (!x || typeof x !== "object") return x;
+  const a = x.analysis && typeof x.analysis === "object" ? x.analysis : x;
+  if (a.ai && typeof a.ai === "object") {
+    delete a.ai.model; delete a.ai.provider; delete a.ai.usage; delete a.ai.cost;
+  }
+  if (a.patents && typeof a.patents === "object") { delete a.patents.model; delete a.patents.provider; }
+  if (a.config && typeof a.config === "object") {
+    for (const part of ["schema", "table", "tz"]) {
+      const p = a.config[part];
+      if (p && typeof p === "object") { delete p.model; delete p.provider; delete p.cost; }
+    }
+  }
+  return x;
+}
+
 export function stripStage3(a) {
   if (!a || typeof a !== "object") return a;
   delete a.listing;

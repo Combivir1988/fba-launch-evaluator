@@ -80,7 +80,8 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
 
   // Ответ о состоянии отвечает БЕЗ входа, значит его читает любой в интернете, кто знает адрес (spec 031, D8).
   // Поэтому названия провайдера и моделей отсюда убраны и живут в закрытом GET /api/models.
-  // Поля, которые ОБЯЗАНЫ остаться: running (его читает .data/deploy.mjs — развёртывание разрешено только при running == 0),
+  // Поля, которые ОБЯЗАНЫ остаться: running (его читает .data/check-deploy.mjs — выкатывать можно только при running == 0;
+  // ПРОВЕРЕНО ЧТЕНИЕМ: сам deploy.mjs к приложению не обращается вовсе, и в плане был назван не тот файл),
   // googleLogin (его читает страница входа), ok, uptime, storage, mock. Сломать их значит сломать развёртывание МОЛЧА.
   // pageLoad — способность загружать страницы листингов, а не название сервиса: интерфейс должен уметь сказать
   // «не настроено», не называя, что именно не настроено.
@@ -492,7 +493,7 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   app.post("/api/patents/docx", authed, jsonMid, async (req, res) => {
     const { scan, meta } = req.body || {};
     if (!scan || !Array.isArray(scan.items)) return res.status(400).json({ error: "bad_request", message: "scan.items обязателен" });
-    const buf = await buildPatentsDocx(scan, { ...(meta || {}), preparedBy: meta?.preparedBy || req.user.name });
+    const buf = await buildPatentsDocx(scan, { ...(meta || {}), preparedBy: meta?.preparedBy || req.user.name, adminView: req.user?.role === "admin" });
     res.set({ "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename="${patentsFileName(meta || {})}"`, "Cache-Control": "no-store" }).send(buf);
   });
   app.post("/api/tz/docx", authed, jsonMid, async (req, res) => {

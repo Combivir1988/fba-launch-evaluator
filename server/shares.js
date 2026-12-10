@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { UserError } from "./users.js";
 import { isUuid } from "./analyses.js";
 import { joinDoc } from "../shared/analysis.js";
-import { buildSnapshot, findEconomicsLeaks } from "../shared/share-snapshot.js";
+import { buildSnapshot, findEconomicsLeaks, stripVendor } from "../shared/share-snapshot.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const VIEW_WINDOW = 30 * 60 * 1000;
@@ -75,7 +75,10 @@ export function createShares(db, analyses, opts = {}) {
     const probe = typeof token === "string" && TOKEN_RE.test(token) ? token : "-".repeat(43); // запрос в БД выполняется всегда — время ответа не выдаёт формат токена
     const r = (await db.query(`SELECT s.snapshot_gz, s.expires_at, s.revoked_at, a.deleted_at FROM shares s JOIN analyses a ON a.id = s.analysis_id WHERE s.token = $1`, [probe])).rows[0];
     if (!r || r.revoked_at || r.deleted_at || (r.expires_at && new Date(r.expires_at).getTime() <= now())) return null;
-    return JSON.parse(gunzipSync(r.snapshot_gz).toString("utf8"));
+    // ВТОРАЯ ТОЧКА ЧИСТКИ, и именно она лечит УЖЕ ВЫДАННЫЕ ссылки (spec 031, D9): снимок построен
+    // прежним кодом и лежит в базе с названием модели ВНУТРИ. Чистим при отдаче — требование становится
+    // правдой задним числом, и при этом НИ ОДНОЙ ЗАПИСИ В БАЗУ не делается.
+    return stripVendor(JSON.parse(gunzipSync(r.snapshot_gz).toString("utf8")));
   }
   /** Просмотр засчитывается не чаще раза в 30 минут с одного адреса; просмотры вошедших участников команды не считаются. */
   async function countView(token, ip, hasSession) {

@@ -28,7 +28,9 @@ test("полный режим: без сырых ключей Cerebro и вну�
   assert.notEqual(s.analysis.id, a.id);
   { const want = JSON.parse(JSON.stringify(a.results)); delete want.stage3; // этап 3 наружу не отдаётся (spec 017)
     delete want.productLine; // предлагаемая линейка — замысел своего товара, наружу не отдаётся (spec 025, FR-018)
-    assert.deepEqual(s.analysis.results, want); assert.equal(s.analysis.results.stage3, undefined); } assert.deepEqual(s.analysis.inputs, JSON.parse(JSON.stringify(a.inputs))); assert.deepEqual(s.analysis.ai, JSON.parse(JSON.stringify(a.ai)));
+    assert.deepEqual(s.analysis.results, want); assert.equal(s.analysis.results.stage3, undefined); } assert.deepEqual(s.analysis.inputs, JSON.parse(JSON.stringify(a.inputs))); // Названий модели и поставщика в снимке больше нет вовсе (spec 031): снимок уходит постороннему,
+  // и по нему нельзя узнать, на чём работает приложение. Сам блок ИИ, вердикт и дата остаются.
+  assert.deepEqual(s.analysis.ai, (() => { const want = JSON.parse(JSON.stringify(a.ai)); delete want.model; delete want.provider; delete want.usage; delete want.cost; return want; })());
   assert.ok(s.analysis.aggregates.poe && s.analysis.aggregates.xray.asins.length > 50);
   const kb = JSON.stringify(s).length / 1024; assert.ok(kb < 250, `снимок ${kb.toFixed(0)} KB`);
   assert.ok(a.aggregates.cerebro.keywords.length > 1000, "исходный анализ не изменён");

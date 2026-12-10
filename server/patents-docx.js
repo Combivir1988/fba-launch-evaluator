@@ -30,7 +30,10 @@ export async function buildPatentsDocx(scan, meta = {}) {
   const children = [];
   children.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(`Патентный ландшафт: ${meta.niche || meta.coreKeyword || "ниша"}`)] }));
   children.push(p(`Проверялась фича: ${scan?.feature || "тип товара"}${meta.coreKeyword ? ` · главный ключ: ${meta.coreKeyword}` : ""}`));
-  children.push(p(`Подготовлено: ${meta.preparedBy || "FBA Launch Evaluator"} · ${date} · модель ${scan?.model || "—"} · источник: ${scan?.source || "Google Patents"}`, 18));
+  // Файл уходит ИЗ приложения: владелец его скачивает и может отдать кому угодно (spec 031, FR-018).
+  // Поэтому название модели попадает в шапку только администратору, а остальным остаётся пометка ИИ.
+  const by = meta.adminView ? `модель ${scan?.model || "—"}` : "подготовлено ИИ";
+  children.push(p(`Подготовлено: ${meta.preparedBy || "FBA Launch Evaluator"} · ${date} · ${by} · источник: ${scan?.source || "Google Patents"}`, 18));
   children.push(p(`Итог скрининга: ${STATUS[scan?.status] || scan?.status || "—"}. ${scan?.summary || ""}`));
 
   if (scan?.holders?.length) {
