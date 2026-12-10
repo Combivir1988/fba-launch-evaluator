@@ -22,8 +22,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const R = () => window.FBARender;
 const S = { a: newAnalysis(), user: null, baseVersion: null, meta: null, sig: "", aggDirty: false, conflict: null, dirty: false, aiBusy: false, kwShowAll: false, models: [], model: "", modelPatents: "" };
-const modelAi = () => (S.models.includes(S.model) ? S.model : S.models[0] || "");
-const modelPatents = () => (S.models.includes(S.modelPatents) ? S.modelPatents : modelAi());
+// Список моделей знает только администратор (spec 031, D2). Поэтому проверка «выбор есть в списке» применяется,
+// ТОЛЬКО когда список известен: иначе сохранённый ранее выбор обычного пользователя стирался бы молча (И-14).
+// Пустая строка означает «решает сервер» — маршрут подставляет модель по умолчанию сам.
+const modelAi = () => (S.models.length ? (S.models.includes(S.model) ? S.model : S.models[0]) : S.model || "");
+const modelPatents = () => (S.models.length ? (S.models.includes(S.modelPatents) ? S.modelPatents : modelAi()) : S.modelPatents || modelAi());
 // ---------- spec 029: выбор товаров для сбора отзывов ----------
 // Состояние ВЫБОРА живёт в браузере, а не в анализе: это не часть отчёта, а управление платной
 // операцией. В публичную ссылку и автономный HTML блок не едет вовсе.
@@ -48,7 +51,10 @@ function reviewsPick() {
   };
 }
 
-const renderOpts = () => ({ static: false, reviewsPick: reviewsPick(), reviewsData: RV.data, models: S.models, selectedModel: modelAi(), selectedPatentModel: modelPatents(), aiRunning: S.aiBusy, patentsRunning: S.patBusy, configRunning: S.cfgBusy || null, tzRunning: S.tzBusy || null, scrapfly: S.scrapfly, stage: S.stage, onStage: (n) => { S.stage = n; try { localStorage.setItem("fba_stage", String(n)); } catch {} } });
+// admin — признак роли для показа (spec 031, D1): названия моделей и провайдера видит только администратор.
+// В снимке публичной ссылки и в автономном HTML опции СВОИ (static: true), и признака там нет ВОВСЕ —
+// у постороннего он ложен ПО ПОСТРОЕНИЮ, а не потому, что кто-то не забыл проверить условие.
+const renderOpts = () => ({ static: false, admin: S.user?.role === "admin", reviewsPick: reviewsPick(), reviewsData: RV.data, models: S.models, selectedModel: modelAi(), selectedPatentModel: modelPatents(), aiRunning: S.aiBusy, patentsRunning: S.patBusy, configRunning: S.cfgBusy || null, tzRunning: S.tzBusy || null, pageLoad: S.pageLoad, stage: S.stage, onStage: (n) => { S.stage = n; try { localStorage.setItem("fba_stage", String(n)); } catch {} } });
 const dash = $("#dashboard");
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const toast = (msg, ms = 3200) => { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms); };
@@ -170,9 +176,9 @@ async function renderStats() {
   }
 }
 
-// Код ошибки "auth" у фоновых задач означает ключ ПРОВАЙДЕРА (OpenRouter, Google AI Studio, Anthropic, Scrapfly),
+// Код ошибки "auth" у фоновых задач означает ключ ВНЕШНЕГО ПОСТАВЩИКА, а не сеанс пользователя,
 // а не сеанс пользователя: свой 401 уводит на вход внутри api(). Раньше эти задачи на такой код сами звали goLogin(),
-// и просроченный ключ OpenRouter выглядел как «нажал кнопку — приложение разлогинило и просит пароль».
+// и просроченный ключ поставщика выглядел как «нажал кнопку — приложение разлогинило и просит пароль».
 
 /** Из идеи создаётся ПУСТОЙ анализ с перенесённым названием. Ни одной цифры радара в него
  *  не попадает: проверка ниши начинается с отчётов, а не с того, что что-то где-то взлетело.
@@ -967,7 +973,7 @@ async function startConfigSchema(resumeJobId = null) {
     clearJoined(); const done = await runConfigJob(S.a, "config_schema", "/api/config/schema", { niche: S.a.niche, coreKeyword: S.a.coreKeyword, asins: top, listings: freshListings(S.a.aggregates.listings, top.map((i) => i.asin), th), prevSchema: S.a.config?.schema || null, options: chosen ? { model: chosen } : {} },
       { resumeJobId, onJoined: (j) => showJoined("#config-status", j), onStage, onReconnect: (n) => cfgStatus("#config-status", `связь прервалась — переподключаюсь (${n})… задача продолжается на сервере`) });
     mergeListings(done.listings); ensureConfig().schema = done.schema; markDirty(); renderAll(); await persistJobResult("Схема полей");
-    toast(`Схема полей: ${done.schema.fields.length} полей по ${done.schema.basedOn} листингам${done.cost ? ` · кредитов Scrapfly: ${done.cost}` : ""} — проверьте и поправьте перед извлечением`, 7000);
+    toast(`Схема полей: ${done.schema.fields.length} полей по ${done.schema.basedOn} листингам${Object.keys(done.listings || {}).length ? ` · загружено страниц: ${Object.keys(done.listings).length}` : ""} — проверьте и поправьте перед извлечением`, 7000);
     document.getElementById("sec-config")?.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { console.error(e); if (S.aggDirty) { markDirty(); autosave(); } toast("Схема полей: " + e.message, 8000); }
   finally { S.cfgBusy = null; R().update(dash, S.a, renderOpts(), ["config", "tz"]); }
@@ -977,7 +983,7 @@ async function startConfigExtract(resumeJobId = null) {
   if (!S.a.results) renderAll();
   const th = cfgTh(); const scope = configScope(S.a, th); if (!scope.asins.length) return toast("Нет ASIN для извлечения");
   const cached = freshListings(S.a.aggregates.listings, scope.asins, th); const missing = scope.asins.length - Object.keys(cached).length;
-  if (!resumeJobId && missing > 0 && !confirm(`Будет загружено ${missing} страниц листингов через Scrapfly (≈ ${missing * 30} кредитов; ${Object.keys(cached).length} уже в кэше) и выполнено извлечение по ${scope.asins.length} листингам${scope.capped ? ` (предел ${scope.asins.length} из ${scope.total} — см. «Пороги»)` : ""}. Продолжить?`)) return;
+  if (!resumeJobId && missing > 0 && !confirm(`Будет загружено ${missing} страниц листингов — это платно (${Object.keys(cached).length} уже в кэше, за них платить не придётся) — и выполнено извлечение по ${scope.asins.length} листингам${scope.capped ? ` (предел ${scope.asins.length} из ${scope.total} — см. «Пороги»)` : ""}. Продолжить?`)) return;
   S.cfgBusy = { type: "extract", text: resumeJobId ? "продолжаю задачу после перезагрузки…" : "запуск…" }; setStage(2); R().update(dash, S.a, renderOpts(), ["config", "tz"]); cfgStatus("#config-status", S.cfgBusy.text);
   const onStage = (d) => { if (d.stage === "partial") return mergeListings(d.listings); S.cfgBusy.text = d.text || d.stage; cfgStatus("#config-status", S.cfgBusy.text); };
   try {
@@ -986,19 +992,19 @@ async function startConfigExtract(resumeJobId = null) {
       { resumeJobId, onJoined: (j) => showJoined("#config-status", j), onStage, onReconnect: (n) => cfgStatus("#config-status", `связь прервалась — переподключаюсь (${n})… задача продолжается на сервере`) });
     mergeListings(done.listings); C.table = done.table; markDirty(); renderAll(); await persistJobResult("Извлечение характеристик");
     const cov = Object.values(done.table.coverage || {}); const avg = cov.length ? cov.reduce((x, v) => x + v, 0) / cov.length : 0;
-    toast(`Извлечено: ${Object.keys(done.table.rows).length} листингов, среднее покрытие ${Math.round(avg * 100)} %${done.table.failed?.length ? `, не загружено ${done.table.failed.length}` : ""}${done.cost ? ` · кредитов Scrapfly: ${done.cost}` : ""}`, 8000);
+    toast(`Извлечено: ${Object.keys(done.table.rows).length} листингов, среднее покрытие ${Math.round(avg * 100)} %${done.table.failed?.length ? `, не загружено ${done.table.failed.length}` : ""}${Object.keys(done.listings || {}).length ? ` · загружено страниц: ${Object.keys(done.listings).length}` : ""}`, 8000);
     document.getElementById("sec-config")?.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { console.error(e); if (S.aggDirty) { markDirty(); autosave(); } toast("Извлечение: " + e.message, 8000); }
   finally { S.cfgBusy = null; R().update(dash, S.a, renderOpts(), ["config", "tz"]); }
 }
-/** Дозаполнить пустые клетки прямо из текста листингов: без AI, без кредитов, мгновенно. */
+/** Дозаполнить пустые клетки прямо из текста листингов: без AI, без загрузки страниц, мгновенно. */
 function fillCellsFromText() {
   const C = S.a.config; if (!C?.table) return toast("Сначала извлеките характеристики (шаг 2)");
   const { filled } = fillFromText({ schema: C.schema, rows: C.table.rows, listings: S.a.aggregates.listings || {} });
   if (!filled) return toast("Пустых клеток, которые видно прямо в тексте листинга, не нашлось");
   C.table.coverage = coverage(C.table, C.schema);
   markDirty(); renderAll();
-  toast(`Дозаполнено ${filled} клеток из тайтлов, буллетов и характеристик — без AI и без кредитов (пометка «·»)`, 7000);
+  toast(`Дозаполнено ${filled} клеток из тайтлов, буллетов и характеристик — без AI и без загрузки страниц (пометка «·»)`, 7000);
 }
 
 /** Промо без данных (spec 014): страницы загружены до появления разбора промо — у записи нет поля promo. */
@@ -1007,13 +1013,13 @@ function promoMissingAsins() { const L = S.a.aggregates?.listings || {}; const r
 async function startConfigPromo(resumeJobId = null) {
   if (S.cfgBusy) return; if (!S.a.config?.table) return toast("Сначала извлеките характеристики (шаг 2)");
   const asins = promoMissingAsins(); if (!asins.length && !resumeJobId) return toast("Промо уже есть у всех загруженных листингов");
-  if (!resumeJobId && !confirm(`Страницы ${asins.length} листингов будут загружены заново через Scrapfly ради промо (купоны, дилы, List Price, Subscribe & Save) — ≈ ${asins.length * 30} кредитов. Таблица характеристик и ручные правки не меняются, AI не вызывается. Продолжить?`)) return;
+  if (!resumeJobId && !confirm(`Страницы ${asins.length} листингов будут загружены заново ради промо (купоны, дилы, List Price, Subscribe & Save) — это платно, ${asins.length} страниц. Таблица характеристик и ручные правки не меняются, AI не вызывается. Продолжить?`)) return;
   S.cfgBusy = { type: "promo", text: resumeJobId ? "продолжаю задачу после перезагрузки…" : "запуск…" }; setStage(2); R().update(dash, S.a, renderOpts(), ["config", "tz"]); cfgStatus("#config-status", S.cfgBusy.text);
   const onStage = (d) => { if (d.stage === "partial") return mergeListings(d.listings); S.cfgBusy.text = d.text || d.stage; cfgStatus("#config-status", S.cfgBusy.text); };
   try {
     clearJoined(); const done = await runConfigJob(S.a, "config_promo", "/api/config/promo", { niche: S.a.niche, asins }, { resumeJobId, onJoined: (j) => showJoined("#config-status", j), onStage, onReconnect: (n) => cfgStatus("#config-status", `связь прервалась — переподключаюсь (${n})… задача продолжается на сервере`) });
     mergeListings(done.listings); markDirty(); renderAll(); await persistJobResult("Промо листингов");
-    toast(`Промо обновлены: ${Object.keys(done.listings || {}).length} страниц, с промо ${done.withPromo ?? 0}${done.failed?.length ? `, не загрузилось ${done.failed.length}` : ""}${done.cost ? ` · кредитов Scrapfly: ${done.cost}` : ""}`, 8000);
+    toast(`Промо обновлены: ${Object.keys(done.listings || {}).length} страниц, с промо ${done.withPromo ?? 0}${done.failed?.length ? `, не загрузилось ${done.failed.length}` : ""}`, 8000);
   } catch (e) { console.error(e); if (S.aggDirty) { markDirty(); autosave(); } toast("Промо: " + e.message, 8000); }
   finally { S.cfgBusy = null; R().update(dash, S.a, renderOpts(), ["config", "tz"]); }
 }
@@ -1213,31 +1219,33 @@ $("#hist-import").addEventListener("click", () => $("#hist-import-file").click()
 $("#hist-import-file").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; try { await importDoc(JSON.parse(await f.text())); } catch (err) { toast("Импорт: " + err.message, 6000); } e.target.value = ""; });
 
 // ---------- settings tab ----------
-// Заметки по моделям — из собственной проверки на настоящем запросе вердикта (2026-09-24), а не из общих слов.
-const MODEL_NOTES = {
-  "nvidia/nemotron-3-ultra-550b-a55b:free": "бесплатно, свой эндпойнт Nvidia — отказы редки; весь запрос целиком, ответ ≈ 80 с. Годится для извлечения характеристик: пачки не падают из-за денег, но отвечает медленно (≈ 90 с на пачку из 6 листингов). Бесплатных запросов 50 в сутки на весь ключ, а полное извлечение 150 ASIN — это 25",
-  "qwen/qwen3.8-27b:free": "бесплатно, самая умная из бесплатных, но общий пул часто занят",
-  "z-ai/glm-5.2:free": "бесплатно, сильная; общий пул часто занят, окно 32k",
-  "google/gemma-4-31b-it:free": "бесплатно, послабее; общий пул часто занят",
-};
-const FREE_HINT = "Бесплатные модели стоят $0, но у большинства общий пул провайдера: в час пик отвечают отказом. Приложение тогда повторяет запрос, при необходимости сокращает данные и берёт следующую бесплатную модель. Платные (Gemini 3.8 Flash ≈ $0.02, GPT-5.6 Sol / Claude Sonnet 5 ≈ $0.05, Opus 5 ≈ $0.10 за анализ) работают только после пополнения счёта openrouter.ai/settings/credits.";
-const modelNote = (m) => MODEL_NOTES[m] || (/^aistudio\//.test(m) ? "бесплатно, ключ Google AI Studio — быстро, но большие запросы в час пик отклоняет" : /:free$/.test(m) ? "бесплатно, OpenRouter — общий пул, бывают отказы" : "платная, нужен счёт на OpenRouter");
-/** Короткая подпись для обычного пользователя: важно только «бесплатно / платно», подробности — администратору. */
-const modelShort = (m) => (/^aistudio\//.test(m) || /:free$/.test(m) ? "бесплатно" : "платная");
+// Подписи к моделям живут НА СЕРВЕРЕ и приходят закрытым ответом GET /api/models (spec 031, D2):
+// названия моделей и провайдеров не должны лежать в файлах, которые сервер отдаёт всем.
 function renderSettings() {
-  $("#set-provider").textContent = S.provider || "—";
-  const fill = (id, cur) => { const el = $(id); el.innerHTML = S.models.map((m) => `<option value="${esc(m)}" ${m === cur ? "selected" : ""}>${esc(m)} — ${esc(S.user?.role === "admin" ? modelNote(m) : modelShort(m))}</option>`).join("") || '<option value="">(список моделей недоступен — сервер не отвечает)</option>'; };
-  fill("#set-model-ai", modelAi()); fill("#set-model-patents", modelPatents());
-  $("#set-model-hint").textContent = `AI-вердикт: ${modelAi() || "—"} · патентный скан: ${modelPatents() || "—"}. ${FREE_HINT}`;
+  renderModels();
   $("#set-login-state").textContent = S.user ? `Вы вошли как ${S.user.name} (логин ${S.user.login}, ${S.user.role === "admin" ? "администратор" : "пользователь"}).` : "";
   $("#pw-user").value = S.user?.login || "";
   api("GET", "/api/auth/me").then((me) => { const has = me.user.hasPassword !== false; $("#pw-form").classList.toggle("hidden", !has); if (!has) $("#set-login-state").textContent += " Вы входите через Google — пароля у учётной записи нет; при необходимости его задаст администратор."; }).catch(() => {});
   $("#set-users").classList.toggle("hidden", S.user?.role !== "admin");
-  // Обычному пользователю в «Настройках» нужен только выбор модели: пояснения про провайдера, пул и кредиты — дело администратора.
-  const admin = S.user?.role === "admin";
-  $("#set-model-note")?.classList.toggle("hidden", !admin);
-  $("#set-model-hint")?.classList.toggle("hidden", !admin);
   if (S.user?.role === "admin") { renderUsers(); renderSessionPolicy(); }
+}
+
+/** Блок выбора модели. Для не-администратора он не прячется стилем, а ОТСУТСТВУЕТ в разметке (spec 031, D2):
+ *  скрытое стилем всё равно приезжает в браузер и видно в сохранённой странице. Сохранённый ранее выбор при этом
+ *  не стирается и продолжает действовать — его хранит учётная запись, а не этот блок (И-14, И-15). */
+async function renderModels() {
+  const box = $("#set-models"); if (!box) return;
+  if (S.user?.role !== "admin") { box.innerHTML = ""; S.models = []; return; }
+  let d; try { d = await api("GET", "/api/models"); } catch { box.innerHTML = '<p class="muted">Список моделей недоступен — сервер не отвечает.</p>'; return; }
+  S.models = Array.isArray(d.models) ? d.models : []; S.provider = d.provider;
+  const opt = (cur) => S.models.map((m) => `<option value="${esc(m)}" ${m === cur ? "selected" : ""}>${esc(m)} — ${esc(d.notes?.[m] || "")}</option>`).join("") || '<option value="">(список моделей недоступен)</option>';
+  box.innerHTML = `<h3>Модели AI <span class="chip">только администратор</span></h3>
+    <p class="muted">Провайдер: <b>${esc(d.provider || "—")}</b>. Список моделей задаётся на сервере. Выбор хранится в вашей учётной записи.</p>
+    <div class="grid2">
+      <div class="field"><label for="set-model-ai">Модель для AI-вердикта</label><select id="set-model-ai">${opt(modelAi())}</select><small class="muted">вердикт, обоснование и рекомендации</small></div>
+      <div class="field"><label for="set-model-patents">Модель для патентного скана</label><select id="set-model-patents">${opt(modelPatents())}</select><small class="muted">чтение патентных claims</small></div>
+    </div>
+    <div class="notice info" style="margin-top:.4rem">AI-вердикт: ${esc(modelAi() || "—")} · патентный скан: ${esc(modelPatents() || "—")}. ${esc(d.freeHint || "")}</div>`;
 }
 $("#set-logout").addEventListener("click", logout);
 $("#pw-form").addEventListener("submit", async (e) => {
@@ -1600,7 +1608,7 @@ const showApp = () => document.body.classList.remove("booting");
   const startTab = wantedTab(); // до загрузки анализа: она сама переключает на «Анализ»
   try { R().initTips(); R().annotateInputs($(".side")); } catch (e) { console.warn("tips", e); } // подсказки у полей панели (spec 006)
   $("#help-ver").textContent = METHODOLOGY_VERSION;
-  try { const h = await fetch("/api/health").then((r) => r.json()); S.models = Array.isArray(h.models) ? h.models : []; S.provider = h.provider; S.scrapfly = h.scrapfly !== false; } catch {}
+  try { const h = await fetch("/api/health").then((r) => r.json()); S.pageLoad = h.pageLoad !== false; } catch {}
   if (!window.Chart) toast("Chart.js не загрузился — графики не будут отрисованы. Проверьте блокировщик скриптов.", 10000);
 
   // Оболочку показываем только после проверки сеанса: без него api() уже уводит на страницу входа, и мигать приложением незачем.

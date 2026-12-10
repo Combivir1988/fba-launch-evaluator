@@ -186,7 +186,7 @@ export async function* openrouterStream(body, cfg, { signal, fetchImpl = fetch }
     if (!err) return; // успех: событие done уже отдано
     if (cur === model) lastErr = err; // человеку показываем отказ ВЫБРАННОЙ модели: он понятнее, чем отказ запасной
     else lastErr = lastErr || err;
-    if (["aborted", "auth", "billing", "refusal", "bad_request"].includes(err.code) || err.retryable === false) break;
+    if (["aborted", "auth", "billing", "refusal", "bad_request", "upstream_bad_request"].includes(err.code) || err.retryable === false) break;
   }
   yield { event: "error", data: lastErr || { code: "upstream", message: "OpenRouter: не удалось получить ответ", retryable: true } };
 }
@@ -203,7 +203,9 @@ function classify(status, txt, label = "OpenRouter") {
   if (status === 429) return { code: "rate_limited", message: google ? "Google AI Studio: исчерпан бесплатный лимит запросов (в минуту или за день) — повторите через минуту или выберите другую модель" : "OpenRouter: лимит запросов — повторите позже", retryable: true };
   if (status === 408 || status === 504) return { code: "upstream", message: `${label}: таймаут модели`, retryable: true };
   if (status === 503 && google) return { code: "upstream", message: "Google AI Studio: модель перегружена (высокий спрос на бесплатном уровне) — повторите через минуту или выберите другую модель", retryable: true };
-  if (status === 400 || status === 404 || status === 422) return { code: "bad_request", message: `${label} ${status}: ${msg}`, retryable: false };
+  // Код отличается от нашего "bad_request" НАМЕРЕННО (spec 031): тем же словом помечены проверки собственных
+  // маршрутов («не указаны товары»), и общий код заставил бы прятать от пользователя текст про ЕГО ЖЕ запрос.
+  if (status === 400 || status === 404 || status === 422) return { code: "upstream_bad_request", message: `${label} ${status}: ${msg}`, retryable: false };
   return { code: "upstream", message: `${label} ${status}: ${msg}`, retryable: status >= 500 };
 }
 
@@ -231,7 +233,7 @@ export async function openrouterJson(args) {
       last = cur === chosen ? e : last || e; // наверх идёт отказ ВЫБРАННОЙ модели
       if (signalAborted(args.signal)) throw e;
       // billing здесь НЕ фатален: запасные модели бесплатные, деньги им не нужны (прод 2026-10-20: из-за этого терялись пачки целиком)
-      const fatal = ["auth", "refusal", "bad_request", "aborted"].includes(e?.code) || (e?.retryable === false && e?.code !== "billing");
+      const fatal = ["auth", "refusal", "bad_request", "upstream_bad_request", "aborted"].includes(e?.code) || (e?.retryable === false && e?.code !== "billing");
       // ОТКАЗ ЗАПАСНОЙ МОДЕЛИ НЕ ИМЕЕТ ПРАВА ПОДМЕНИТЬ СОБОЙ ПРИЧИНУ (живой случай 2026-12-03).
       // Выбранная модель Google упёрлась в бесплатный лимит (повторимая ошибка), каскад дошёл до
       // модели OpenRouter, ключ которой протух, и человек прочитал «OpenRouter: ключ сервера

@@ -3,6 +3,7 @@
 // переподключаться/перезагружать страницу — задача доживёт до конца, результат хранится TTL.
 import { randomUUID } from "node:crypto";
 import { log } from "./log.js";
+import { redactError } from "./error-text.js";
 
 const TTL_MS = Number(process.env.JOB_TTL_MS) || 60 * 60 * 1000;
 const jobs = new Map();
@@ -73,8 +74,12 @@ export const runningCount = () => [...jobs.values()].filter((j) => j.status === 
 
 /** Подписка SSE: replay всех событий, затем live. Событие ошибки отдаём как job_error —
  *  имя "error" у EventSource зарезервировано под обрыв соединения. Возвращает функцию отписки. */
-export function subscribe(job, res, fromSeq = 0) {
-  const send = (ev) => { if (!res.writableEnded) res.write(`id: ${ev.seq}\nevent: ${ev.event === "error" ? "job_error" : ev.event}\ndata: ${JSON.stringify(ev.data)}\n\n`); };
+export function subscribe(job, res, fromSeq = 0, role = null) {
+  // Текст отказа редактируется ПРИ ОТДАЧЕ и по роли ТОГО, КОМУ отдаём (spec 031, D3). В самой задаче он остаётся
+  // дословным: её смотрят и администратор, и обычный пользователь, в том числе присоединившийся к чужому прогону
+  // (spec 027), и редакция на записи испортила бы текст администратору. Роль берётся из сеанса в момент отдачи —
+  // клиент не может попросить «я админ».
+  const send = (ev) => { if (!res.writableEnded) res.write(`id: ${ev.seq}\nevent: ${ev.event === "error" ? "job_error" : ev.event}\ndata: ${JSON.stringify(ev.event === "error" ? redactError(ev.data, role) : ev.data)}\n\n`); };
   for (const ev of job.events) if (ev.seq >= fromSeq) send(ev);
   if (job.status !== "running") { return () => {}; }
   const fn = (ev) => send(ev);

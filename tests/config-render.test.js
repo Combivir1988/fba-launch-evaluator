@@ -28,7 +28,9 @@ test("до этапа 2: секция показывает область ASIN �
   assert.equal(el.querySelector("#sec-tz").classList.contains("hidden"), true);
   const noX = entryFixture({ withXray: false }); assert.equal(draw(noX).querySelector("#sec-config").classList.contains("hidden"), true);
   const st = draw(a, { static: true }); assert.equal(st.querySelectorAll("#sec-config button").length, 0, "в static-режиме кнопок нет");
-  const noKey = draw(a, { scrapfly: false }); assert.match(text(noKey, "#sec-config .notice"), /SCRAPFLY_API_KEY/);
+  // Сообщение о ненастроенной загрузке не называет ни сервис, ни переменную окружения (spec 031, FR-013):
+  // обычному пользователю нужно знать, кого звать, а не что именно не задано.
+  const noKey = draw(a, { pageLoad: false }); assert.match(text(noKey, "#sec-config .notice"), /не настроена на сервере/);
 });
 
 test("схема без таблицы: поля чипами, кнопка извлечения активна", () => {
@@ -131,7 +133,7 @@ test("деньги по месяцам: причина стартового ур
 
 test("схема изменилась после извлечения: секция предупреждает и зовёт «Извлечь заново»", () => {
   const a = withConfig(entryFixture(), { tz: false }); a.config.schema = { ...a.config.schema, fields: [...a.config.schema.fields, { id: "new_field", name: "Новое поле", type: "text", unit: null, options: [], hint: "" }] }; a.results = compute(a);
-  const el = draw(a); assert.match(text(el, "#sec-config .notice"), /Схема изменилась после извлечения.*«Новое поле».*Извлечь заново.*кредиты Scrapfly не тратятся/);
+  const el = draw(a); assert.match(text(el, "#sec-config .notice"), /Схема изменилась после извлечения.*«Новое поле».*Извлечь заново.*платить не придётся/);
   const ok = withConfig(entryFixture(), { tz: false }); assert.doesNotMatch(text(draw(ok), "#sec-config"), /Схема изменилась/);
 });
 

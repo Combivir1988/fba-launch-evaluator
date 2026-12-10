@@ -3,6 +3,8 @@ import express from "express";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FREE_HINT, modelNote } from "./model-notes.js";
+import { redactError } from "./error-text.js";
 import { rateLimiter } from "./auth.js";
 import { connect, isStorageError } from "./db/index.js";
 import { migrate } from "./db/migrate.js";
@@ -76,8 +78,14 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     next();
   });
 
-  app.get("/api/health", (req, res) => res.json({ ok: true, provider: cfg.mock ? "mock" : cfg.provider, model: cfg.mock ? "mock" : cfg.provider === "openrouter" ? cfg.openrouterModel : cfg.model,
-    models: cfg.mock ? ["mock"] : cfg.provider === "openrouter" ? cfg.openrouterModels : [cfg.model], mock: cfg.mock, uptime: Math.round(process.uptime()), running: runningCount(), storage: db.kind, googleLogin: google.enabled, scrapfly: Boolean(cfg.mock || cfg.scrapflyKey) })); // БД не трогаем — Neon должен спать при простое
+  // Ответ о состоянии отвечает БЕЗ входа, значит его читает любой в интернете, кто знает адрес (spec 031, D8).
+  // Поэтому названия провайдера и моделей отсюда убраны и живут в закрытом GET /api/models.
+  // Поля, которые ОБЯЗАНЫ остаться: running (его читает .data/deploy.mjs — развёртывание разрешено только при running == 0),
+  // googleLogin (его читает страница входа), ok, uptime, storage, mock. Сломать их значит сломать развёртывание МОЛЧА.
+  // pageLoad — способность загружать страницы листингов, а не название сервиса: интерфейс должен уметь сказать
+  // «не настроено», не называя, что именно не настроено.
+  app.get("/api/health", (req, res) => res.json({ ok: true, mock: cfg.mock, uptime: Math.round(process.uptime()), running: runningCount(),
+    storage: db.kind, googleLogin: google.enabled, pageLoad: Boolean(cfg.mock || cfg.scrapflyKey) })); // БД не трогаем — Neon должен спать при простое
 
   // Правила сеансов — ДО attachUser: вкладка узнаёт их, не продлевая сеанс. Иначе проверка правила сама отменяла бы выход
   // при бездействии (любой запрос обновляет «последнюю активность»), а без неё вкладка, открытая до включения правила,
@@ -173,6 +181,15 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
 
   // ---------- пользователи (admin) ----------
   app.get("/api/users/names", authed, async (req, res) => res.json(await users.listNames()));
+  // Названия моделей и провайдера — только администратору (spec 031, FR-009): замер пользования показал,
+  // что свой выбор модели делал НОЛЬ не-админов из трёх, а подписи к моделям называют провайдеров поимённо.
+  app.get("/api/models", admin, (req, res) => {
+    const list = cfg.mock ? ["mock"] : cfg.provider === "openrouter" ? cfg.openrouterModels : [cfg.model];
+    res.json({ provider: cfg.mock ? "mock" : cfg.provider,
+      model: cfg.mock ? "mock" : cfg.provider === "openrouter" ? cfg.openrouterModel : cfg.model,
+      models: list, notes: Object.fromEntries(list.map((m) => [m, cfg.mock ? "режим проверки" : modelNote(m)])),
+      freeHint: cfg.mock ? "" : FREE_HINT });
+  });
   app.get("/api/users", admin, async (req, res) => res.json(await users.listUsers()));
   app.post("/api/users", admin, jsonSmall, async (req, res) => {
     const u = await users.createUser(req.body || {});
@@ -344,7 +361,12 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     return launched(res, req, "patents", body, started);
   });
   // Этап 2 (spec 010): схема полей → извлечение характеристик → ТЗ. Страницы грузит сервер через Scrapfly (ключ только здесь).
-  const scrapflyReady = (req, res, next) => (cfg.mock || cfg.scrapflyKey ? next() : res.status(400).json({ error: "bad_request", message: "Scrapfly не настроен: задайте SCRAPFLY_API_KEY на сервере" }));
+  // Текст отказа не называет сервис и не называет переменную окружения (spec 031, FR-013): администратору
+  // настоящую причину говорит журнал сервера, а пользователю нужен ответ на вопрос «кого звать».
+  const scrapflyReady = (req, res, next) => (cfg.mock || cfg.scrapflyKey ? next()
+    : res.status(400).json({ error: "bad_request", message: req.user?.role === "admin"
+      ? "Загрузка страниц не настроена: задайте SCRAPFLY_API_KEY на сервере"
+      : "Загрузка страниц листингов не настроена. Сообщите администратору." }));
   const configJob = (type, stream, check) => (req, res) => {
     const body = req.body || {}; const bad = check(body); if (bad) return res.status(400).json({ error: "bad_request", message: bad });
     const started = startJob(type, (signal) => stream(body, cfg, { signal }), { niche: String(body.niche || body.coreKeyword || "").slice(0, 60), userId: req.user.id, userName: req.user.name }, { key: keyOf(type, body, req), params: paramsOf(type, body) });
@@ -360,7 +382,10 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   // ПЛАТНАЯ ОПЕРАЦИЯ НА ВНЕШНЕМ СЧЁТЕ, а не кредиты внутреннего сервиса: повтор здесь стоит живых денег.
   // Поэтому операция входит в реестр (ключ по виду и анализу), и два человека на одном анализе
   // присоединяются к одному прогону вместо того, чтобы оплатить два.
-  const reviewsReady = (req, res, next) => (cfg.mock || cfg.reviewsKey ? next() : res.status(400).json({ error: "bad_request", message: "Сбор отзывов не настроен: задайте ключ источника на сервере" }));
+  const reviewsReady = (req, res, next) => (cfg.mock || cfg.reviewsKey ? next()
+    : res.status(400).json({ error: "bad_request", message: req.user?.role === "admin"
+      ? "Сбор отзывов не настроен: задайте ключ источника на сервере (APIFY_TOKEN)"
+      : "Сбор отзывов не настроен. Сообщите администратору." }));
   /** Что УЖЕ собрано — ТОЛЬКО ОБОБЩЁННО. Наружу уходят счётные величины (сколько отзывов,
    *  какие оценки, за какой срок), а тексты остаются на сервере: так решил хозяин 2026-12-03,
    *  и заодно это снимает вопрос о весе ответа. Отзывы живут отдельно от анализа, поэтому
@@ -398,11 +423,15 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
         badShare: a.mentions ? a.negative / a.mentions : 0,
       }))));
       // В ответе только доллары. Ключа здесь нет и быть не может — он не покидает сервер.
+      // Причина неудавшегося прогона хранится ДОСЛОВНО (разбор поломок без неё невозможен), но наружу
+      // идёт по роли (spec 031, FR-013): в ней лежит текст внешнего источника, и он называет источник.
+      const safeSummary = summary && summary.fail_reason && req.user?.role !== "admin"
+        ? { ...summary, fail_reason: "Сбор не удался. Если повторится — сообщите администратору." } : summary;
       res.set("Cache-Control", "no-store").json({
-        summary, digest, summaries, niche, quota, nicheKey,
+        summary: safeSummary, digest, summaries, niche, quota, nicheKey,
         insights: [...insights, ...nicheInsights],
       });
-    } catch (e) { res.status(500).json({ error: "server", message: String(e.message || e) }); }
+    } catch (e) { res.status(500).json({ error: "server", message: req.user?.role === "admin" ? String(e.message || e) : "Не удалось прочитать собранные отзывы. Повторите через минуту." }); }
   });
   /** ТЕКСТЫ ОТЗЫВОВ ПО ЯВНОМУ НАЖАТИЮ (FR-027a). Читает НАШУ базу — платный источник
    *  при показе не вызывается никогда (FR-027b), поэтому здесь нет ни reviewsReady, ни ключа. */
@@ -476,7 +505,7 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
   app.get("/api/jobs/:id", authed, (req, res) => {
     const job = getJob(req.params.id);
     if (!job) return res.status(404).json({ error: "not_found", message: "Задача не найдена или истекла (результаты хранятся 1 час)" });
-    res.json({ id: job.id, type: job.type, status: job.status, createdAt: job.createdAt, events: job.events.length, result: job.status === "done" ? job.result : null, error: job.error });
+    res.json({ id: job.id, type: job.type, status: job.status, createdAt: job.createdAt, events: job.events.length, result: job.status === "done" ? job.result : null, error: redactError(job.error, req.user?.role) });
   });
   // SSE с replay: EventSource переподключается сам, Last-Event-ID → продолжаем с нужного места
   app.get("/api/jobs/:id/events", authed, (req, res) => {
@@ -484,7 +513,7 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     if (!job) return res.status(404).json({ error: "not_found", message: "Задача не найдена или истекла" });
     sseHeaders(res);
     const from = Number(req.get("last-event-id") ?? req.query.from ?? -1) + 1;
-    const unsub = subscribe(job, res, from);
+    const unsub = subscribe(job, res, from, req.user?.role);
     if (job.status !== "running") { res.end(); return; }
     const ping = setInterval(() => { if (!res.writableEnded) res.write(": ping\n\n"); }, 15000);
     const onEnd = (ev) => { if (ev.event === "end") { clearInterval(ping); job.listeners.delete(onEnd); unsub(); res.end(); } };

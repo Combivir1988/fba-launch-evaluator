@@ -1,0 +1,1117 @@
+{
+  "takenAt": "2026-12-10T12:47:58.675Z",
+  "note": "Базовый замер spec 031. Названий ниш здесь нет: репозиторий публичный.",
+  "method": {
+    "hash": "7c57e8607906",
+    "files": 53
+  },
+  "help": {
+    "buttonsFound": 66,
+    "explained": 27,
+    "list": [
+      "JSON",
+      "« Свернуть",
+      "Автовыбор",
+      "Анализ",
+      "Дополнить",
+      "Загрузить в этот анализ",
+      "Идеи",
+      "История",
+      "Настройки",
+      "Обновить ссылку",
+      "Остаться",
+      "Открыть",
+      "Отмена",
+      "Отозвать",
+      "Пороги",
+      "Работать над копией",
+      "Сбросить",
+      "Сохранить текущие как…",
+      "Справка",
+      "Статистика",
+      "Удалить",
+      "выбрать",
+      "подставить",
+      "↓ Ландшафт в DOCX",
+      "⬇ HTML",
+      "🔗 Поделиться",
+      "🕘 Версии"
+    ]
+  },
+  "expected": {
+    "forbiddenWordsInUserMarkup": 0,
+    "forbiddenWordsInHelp": 0,
+    "modelNamesInPublicHealth": 0,
+    "liveSharesShowingModel": "0 из 5",
+    "adminDiffs": 0,
+    "verdictsMoved": 0,
+    "resultsHashMovedFixtures": 0,
+    "analysesWithModelUnchanged": true,
+    "helpExplainedButtonsNotLower": true,
+    "testsFailingAfterWork": 2
+  },
+  "analyses": [
+    {
+      "n": 1,
+      "version": 12,
+      "verdict": "no_go"
+    },
+    {
+      "n": 2,
+      "version": 21,
+      "verdict": "no_go"
+    },
+    {
+      "n": 3,
+      "version": 13,
+      "verdict": "no_go"
+    },
+    {
+      "n": 4,
+      "version": 70,
+      "verdict": "go"
+    },
+    {
+      "n": 5,
+      "version": 19,
+      "verdict": "no_go"
+    },
+    {
+      "n": 6,
+      "version": 7,
+      "verdict": "no_go"
+    },
+    {
+      "n": 7,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 8,
+      "version": 2,
+      "verdict": "no_go"
+    },
+    {
+      "n": 9,
+      "version": 13,
+      "verdict": "no_go"
+    },
+    {
+      "n": 10,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 11,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 12,
+      "version": 20,
+      "verdict": "rework"
+    },
+    {
+      "n": 13,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 14,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 15,
+      "version": 1,
+      "verdict": "rework"
+    },
+    {
+      "n": 16,
+      "version": 18,
+      "verdict": "no_go"
+    },
+    {
+      "n": 17,
+      "version": 15,
+      "verdict": "no_go"
+    },
+    {
+      "n": 18,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 19,
+      "version": 40,
+      "verdict": "no_go"
+    },
+    {
+      "n": 20,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 21,
+      "version": 10,
+      "verdict": "no_go"
+    },
+    {
+      "n": 22,
+      "version": 17,
+      "verdict": "no_go"
+    },
+    {
+      "n": 23,
+      "version": 10,
+      "verdict": "no_go"
+    },
+    {
+      "n": 24,
+      "version": 17,
+      "verdict": "no_go"
+    },
+    {
+      "n": 25,
+      "version": 13,
+      "verdict": "no_go"
+    },
+    {
+      "n": 26,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 27,
+      "version": 13,
+      "verdict": "no_go"
+    },
+    {
+      "n": 28,
+      "version": 12,
+      "verdict": "no_go"
+    },
+    {
+      "n": 29,
+      "version": 3,
+      "verdict": "no_go"
+    },
+    {
+      "n": 30,
+      "version": 59,
+      "verdict": "no_go"
+    },
+    {
+      "n": 31,
+      "version": 18,
+      "verdict": "no_go"
+    },
+    {
+      "n": 32,
+      "version": 13,
+      "verdict": "no_go"
+    },
+    {
+      "n": 33,
+      "version": 8,
+      "verdict": "rework"
+    },
+    {
+      "n": 34,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 35,
+      "version": 20,
+      "verdict": "rework"
+    },
+    {
+      "n": 36,
+      "version": 14,
+      "verdict": "no_go"
+    },
+    {
+      "n": 37,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 38,
+      "version": 16,
+      "verdict": "no_go"
+    },
+    {
+      "n": 39,
+      "version": 50,
+      "verdict": "no_go"
+    },
+    {
+      "n": 40,
+      "version": 27,
+      "verdict": "rework"
+    },
+    {
+      "n": 41,
+      "version": 2,
+      "verdict": "rework"
+    },
+    {
+      "n": 42,
+      "version": 27,
+      "verdict": "no_go"
+    },
+    {
+      "n": 43,
+      "version": 8,
+      "verdict": "no_go"
+    },
+    {
+      "n": 44,
+      "version": 30,
+      "verdict": "no_go"
+    },
+    {
+      "n": 45,
+      "version": 195,
+      "verdict": "go"
+    },
+    {
+      "n": 46,
+      "version": 13,
+      "verdict": "no_go"
+    },
+    {
+      "n": 47,
+      "version": 14,
+      "verdict": "rework"
+    },
+    {
+      "n": 48,
+      "version": 91,
+      "verdict": "no_go"
+    },
+    {
+      "n": 49,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 50,
+      "version": 20,
+      "verdict": "no_go"
+    },
+    {
+      "n": 51,
+      "version": 21,
+      "verdict": "rework"
+    },
+    {
+      "n": 52,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 53,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 54,
+      "version": 3,
+      "verdict": "no_go"
+    },
+    {
+      "n": 55,
+      "version": 18,
+      "verdict": "no_go"
+    },
+    {
+      "n": 56,
+      "version": 38,
+      "verdict": "no_go"
+    },
+    {
+      "n": 57,
+      "version": 29,
+      "verdict": "no_go"
+    },
+    {
+      "n": 58,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 59,
+      "version": 11,
+      "verdict": "no_go"
+    },
+    {
+      "n": 60,
+      "version": 10,
+      "verdict": "no_go"
+    },
+    {
+      "n": 61,
+      "version": 21,
+      "verdict": "rework"
+    },
+    {
+      "n": 62,
+      "version": 70,
+      "verdict": "no_go"
+    },
+    {
+      "n": 63,
+      "version": 26,
+      "verdict": "no_go"
+    },
+    {
+      "n": 64,
+      "version": 2,
+      "verdict": "no_go"
+    },
+    {
+      "n": 65,
+      "version": 15,
+      "verdict": "no_go"
+    },
+    {
+      "n": 66,
+      "version": 12,
+      "verdict": "no_go"
+    },
+    {
+      "n": 67,
+      "version": 16,
+      "verdict": "no_go"
+    },
+    {
+      "n": 68,
+      "version": 21,
+      "verdict": "go_conditional"
+    },
+    {
+      "n": 69,
+      "version": 8,
+      "verdict": "no_go"
+    },
+    {
+      "n": 70,
+      "version": 17,
+      "verdict": "no_go"
+    },
+    {
+      "n": 71,
+      "version": 18,
+      "verdict": "no_go"
+    },
+    {
+      "n": 72,
+      "version": 9,
+      "verdict": "no_go"
+    },
+    {
+      "n": 73,
+      "version": 8,
+      "verdict": "no_go"
+    },
+    {
+      "n": 74,
+      "version": 21,
+      "verdict": "no_go"
+    }
+  ],
+  "modelFieldsInDb": {
+    "total": 74,
+    "ai_model": 29,
+    "ai_provider": 29,
+    "patents_model": 32,
+    "schema_model": 25,
+    "table_model": 24,
+    "tz_model": 13
+  },
+  "shares": {
+    "live": 0,
+    "carryingModelInData": 0
+  },
+  "recomputed": [
+    {
+      "n": 1,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 43.5
+    },
+    {
+      "n": 2,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 8",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 52
+    },
+    {
+      "n": 3,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 52
+    },
+    {
+      "n": 4,
+      "state": "ok",
+      "ceiling": "go",
+      "gate": "все гейты пройдены",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 73
+    },
+    {
+      "n": 5,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 47.25
+    },
+    {
+      "n": 6,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 43.33333333333333
+    },
+    {
+      "n": 7,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 35
+    },
+    {
+      "n": 8,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 41.00000000000001
+    },
+    {
+      "n": 9,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 54.66666666666666
+    },
+    {
+      "n": 10,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 2",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 43.25
+    },
+    {
+      "n": 11,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 59.5
+    },
+    {
+      "n": 12,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 63.25
+    },
+    {
+      "n": 13,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 45.75
+    },
+    {
+      "n": 14,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 36.25
+    },
+    {
+      "n": 15,
+      "state": "нет данных"
+    },
+    {
+      "n": 16,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 55.75
+    },
+    {
+      "n": 17,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 40.75
+    },
+    {
+      "n": 18,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 32.5
+    },
+    {
+      "n": 19,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 42
+    },
+    {
+      "n": 20,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 44.5
+    },
+    {
+      "n": 21,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 46.75
+    },
+    {
+      "n": 22,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 39.5
+    },
+    {
+      "n": 23,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 37.5
+    },
+    {
+      "n": 24,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 39.5
+    },
+    {
+      "n": 25,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 58.25
+    },
+    {
+      "n": 26,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 48.5
+    },
+    {
+      "n": 27,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 2",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 45
+    },
+    {
+      "n": 28,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 40.75
+    },
+    {
+      "n": 29,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 52.666666666666664
+    },
+    {
+      "n": 30,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 59.875
+    },
+    {
+      "n": 31,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 2,
+      "scTotal": 44.5
+    },
+    {
+      "n": 32,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 56.75
+    },
+    {
+      "n": 33,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 69.25
+    },
+    {
+      "n": 34,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 42.5
+    },
+    {
+      "n": 35,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 64.25
+    },
+    {
+      "n": 36,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 40.5
+    },
+    {
+      "n": 37,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 40.5
+    },
+    {
+      "n": 38,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 62
+    },
+    {
+      "n": 39,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 8",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 54
+    },
+    {
+      "n": 40,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 51.75
+    },
+    {
+      "n": 41,
+      "state": "нет данных"
+    },
+    {
+      "n": 42,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 52.666666666666664
+    },
+    {
+      "n": 43,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 53.75
+    },
+    {
+      "n": 44,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 58
+    },
+    {
+      "n": 45,
+      "state": "ok",
+      "ceiling": "go",
+      "gate": "все гейты пройдены",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 72
+    },
+    {
+      "n": 46,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 39.5
+    },
+    {
+      "n": 47,
+      "state": "ok",
+      "ceiling": "go_conditional",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 64.25
+    },
+    {
+      "n": 48,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 61
+    },
+    {
+      "n": 49,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 31.999999999999996
+    },
+    {
+      "n": 50,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 56
+    },
+    {
+      "n": 51,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 57
+    },
+    {
+      "n": 52,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 58.25
+    },
+    {
+      "n": 53,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 43.75
+    },
+    {
+      "n": 54,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 50
+    },
+    {
+      "n": 55,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерии 3–8",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 62
+    },
+    {
+      "n": 56,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 8",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 71.5
+    },
+    {
+      "n": 57,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 68.25
+    },
+    {
+      "n": 58,
+      "state": "ok",
+      "ceiling": "go_conditional",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 53.75
+    },
+    {
+      "n": 59,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 44.25
+    },
+    {
+      "n": 60,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 40.75
+    },
+    {
+      "n": 61,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 53.33333333333333
+    },
+    {
+      "n": 62,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 44.25
+    },
+    {
+      "n": 63,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Стоп-вопросы",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 53.5
+    },
+    {
+      "n": 64,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 3,
+      "scTotal": 43.33333333333333
+    },
+    {
+      "n": 65,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Amazon в нише",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 53.25
+    },
+    {
+      "n": 66,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 59.5
+    },
+    {
+      "n": 67,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 7,
+      "scTotal": 43
+    },
+    {
+      "n": 68,
+      "state": "ok",
+      "ceiling": "go_conditional",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 8,
+      "scTotal": 61.75
+    },
+    {
+      "n": 69,
+      "state": "ok",
+      "ceiling": "rework",
+      "gate": "Критерий 2",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 52.666666666666664
+    },
+    {
+      "n": 70,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 1,
+      "scTotal": 43.5
+    },
+    {
+      "n": 71,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": true,
+      "c1Ok": 6,
+      "scTotal": 43.75
+    },
+    {
+      "n": 72,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 4,
+      "scTotal": 40.75
+    },
+    {
+      "n": 73,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Критерий 6",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 60.75
+    },
+    {
+      "n": 74,
+      "state": "ok",
+      "ceiling": "no_go",
+      "gate": "Gate 1",
+      "c1Pass": false,
+      "c1Ok": 5,
+      "scTotal": 55.5
+    }
+  ],
+  "storedOutcomes": [
+    {
+      "method_hash": "7c57e8607906",
+      "n": 74
+    }
+  ],
+  "verdictTally": {
+    "no_go": 62,
+    "go": 2,
+    "rework": 9,
+    "go_conditional": 1
+  },
+  "analysesCount": 74,
+  "recomputedTally": {
+    "no_go": 50,
+    "go": 2,
+    "rework": 17,
+    "нет данных": 2,
+    "go_conditional": 3
+  },
+  "c1PassCount": 16
+}

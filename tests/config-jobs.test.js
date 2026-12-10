@@ -161,7 +161,9 @@ before(async () => { T = await startApp({}); base = T.base; h = (await T.userWit
 after(async () => { await T.close(); });
 
 test("маршруты: health.scrapfly, 400 без asins/schema/payload, задача схема→извлечение в MOCK через SSE, DOCX вложением, без сеанса 401", async () => {
-  const health = await fetch(`${base}/api/health`).then((r) => r.json()); assert.equal(health.scrapfly, true, "в MOCK Scrapfly считается настроенным");
+  const health = await fetch(`${base}/api/health`).then((r) => r.json()); assert.equal(health.pageLoad, true, "в MOCK загрузка страниц считается настроенной");
+  assert.equal(health.models, undefined, "ответ о состоянии без входа не называет моделей (spec 031)");
+  assert.equal(health.provider, undefined, "ответ о состоянии без входа не называет поставщика (spec 031)");
   assert.equal((await fetch(`${base}/api/config/schema`, { method: "POST", headers: h, body: JSON.stringify({ niche: "x", asins: [] }) })).status, 400);
   assert.equal((await fetch(`${base}/api/config/extract`, { method: "POST", headers: h, body: JSON.stringify({ niche: "x", asins: [asin(1)], schema: { fields: [] } }) })).status, 400);
   assert.equal((await fetch(`${base}/api/config/tz`, { method: "POST", headers: h, body: JSON.stringify({ niche: "x" }) })).status, 400);
