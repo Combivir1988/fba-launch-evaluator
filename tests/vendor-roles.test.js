@@ -110,3 +110,22 @@ test("FR-014: журнал сервера ПРОДОЛЖАЕТ называть 
   const index = readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
   assert.match(index, /log\("info", "analyze job start"[\s\S]{0,400}?model:/, "журнал запуска перестал называть модель");
 });
+
+test("ВОРОТА SC-004: состояние «ещё не проверено» — чип выбранной модели тоже по роли", () => {
+  // ПРОБЕЛ, НАЙДЕННЫЙ ВЛАДЕЛЬЦЕМ ПО СКРИНШОТУ В ДЕНЬ ВЫПУСКА. Исходная фикстура ворот несла
+  // ГОТОВЫЙ патентный скан и готовый вердикт, поэтому рисовался чип ОТВЕТИВШЕЙ модели. А на экране,
+  // где скан ещё не запускали, рисуется другой чип — ВЫБРАННОЙ модели, рядом с кнопкой запуска,
+  // и его ветка кода отдельная. Проверка «после» ничего не говорила про «до».
+  const a = vendorAnalysis();
+  delete a.patents; delete a.ai; // ровно то состояние: «не проверено»
+  const opts = { selectedModel: VENDOR.model, selectedPatentModel: VENDOR.patentModel, pageLoad: true };
+  const plain = drawAll(a, { ...opts, admin: false });
+  const boss = drawAll(a, { ...opts, admin: true });
+
+  assert.ok(!plain.includes(VENDOR.patentModel), "выбранная модель патентного скана видна обычному пользователю до запуска");
+  assert.ok(!plain.includes(VENDOR.model), "выбранная модель вердикта видна обычному пользователю до запуска");
+  assert.equal(scanText(visibleTextOf(plain)).length, 0,
+    "в состоянии «не проверено» у обычного пользователя есть запрещённые слова: " + JSON.stringify(scanText(visibleTextOf(plain)).slice(0, 3)));
+  // Обратная сторона: администратор обязан и здесь видеть, какой моделью запустится скан.
+  assert.ok(boss.includes(VENDOR.patentModel), "администратор перестал видеть, какой моделью запустится патентный скан");
+});
