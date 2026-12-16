@@ -57,8 +57,12 @@ test("удаление: чужой 403, автор 204, потом 404; адми
 
 test("импорт дважды → один анализ (201, затем 200 imported:false)", async () => {
   const a = fixtureAnalysis();
-  const r1 = await T.call("POST", "/api/analyses/import", anna.headers, { analysis: a }); assert.equal(r1.status, 201); assert.equal((await j(r1)).imported, true);
-  const r2 = await T.call("POST", "/api/analyses/import", ivan.headers, { analysis: a }); assert.equal(r2.status, 200); assert.equal((await j(r2)).imported, false);
+  // С 16.12.2026 импорт только для администраторов, поэтому обе попытки делают админы.
+  // Проверяется здесь по-прежнему другое: второй импорт того же документа не плодит копию
+  // и не переписывает автора.
+  const anna2 = await T.userWithSession({ login: "anna2", name: "Анна", role: "admin" });
+  const r1 = await T.call("POST", "/api/analyses/import", anna2.headers, { analysis: a }); assert.equal(r1.status, 201); assert.equal((await j(r1)).imported, true);
+  const r2 = await T.call("POST", "/api/analyses/import", boss.headers, { analysis: a }); assert.equal(r2.status, 200); assert.equal((await j(r2)).imported, false);
   const list = await j(await T.call("GET", "/api/analyses", boss.headers));
   assert.equal(list.total, 1); assert.equal(list.items[0].createdBy.name, "Анна");
 });

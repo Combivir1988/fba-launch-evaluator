@@ -275,7 +275,10 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
 
   // ---------- общая история анализов ----------
   app.get("/api/analyses", authed, async (req, res) => res.json(await analyses.list({ userId: req.user.id, mine: req.query.mine === "1", q: req.query.q, limit: req.query.limit, offset: req.query.offset })));
-  app.post("/api/analyses/import", authed, jsonBig, async (req, res) => {
+  // Импорт — только администратору (решение владельца 2026-12-16). Кнопку в браузере убрали,
+  // но кнопка — это удобство: вернуть её из инструментов разработчика может кто угодно. Правило
+  // держит сервер, иначе запрет жил бы только на экране.
+  app.post("/api/analyses/import", admin, jsonBig, async (req, res) => {
     const r = await analyses.importDoc(req.body?.analysis, req.user);
     if (r.imported) log("info", "analysis imported", { id: r.id, by: req.user.login });
     res.status(r.imported ? 201 : 200).json(r);

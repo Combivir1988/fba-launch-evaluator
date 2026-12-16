@@ -132,6 +132,17 @@ function syncStatsTab() { $("#tab-btn-stats").classList.toggle("hidden", S.user?
 // ---------- радар товарных идей (spec 021) ----------
 // Кнопка прячется без права — ровно как у статистики. Это удобство, а не защита.
 function syncIdeasTab() { $("#tab-btn-ideas").classList.toggle("hidden", S.user?.ideasAccess !== true); }
+
+// ---------- экспорт и импорт истории — только администратору (решение владельца 2026-12-16) ----------
+// Узлы УДАЛЯЮТСЯ, а не прячутся стилем: скрытый стилем узел остаётся в разметке и в сохранённой
+// странице, а сторож, читающий jsdom, css не применяет (уроки spec 025, 029 и 031).
+// Импорт при этом закрыт ещё и НА СЕРВЕРЕ: кнопку можно вернуть из инструментов разработчика,
+// маршрут — нельзя. У экспорта серверной половины нет и быть не может — он собирается в браузере
+// из тех же данных, которые приложение законно показывает в «Истории».
+function syncHistoryTools() {
+  if (S.user?.role === "admin") return;
+  for (const id of ["#hist-export", "#hist-import", "#hist-import-file"]) $(id)?.remove();
+}
 async function renderIdeas() {
   const box = $("#ideas-body");
   box.innerHTML = '<div class="panel section muted">Загружаем…</div>';
@@ -200,7 +211,7 @@ async function initUser() {
   const me = await api("GET", "/api/auth/me");
   if (me.mustChangePassword) { goLogin("#change"); throw new Error("password change required"); }
   S.user = me.user; S.sessionPolicy = me.sessionPolicy || { idleMinutes: 0, maxDays: 0 };
-  syncStatsTab(); syncIdeasTab();
+  syncStatsTab(); syncIdeasTab(); syncHistoryTools();
   // Выход при бездействии (spec 008): правило приходит с сервера и обновляется при каждой сверке — менять его может только администратор.
   if (!S.idleWatch) S.idleWatch = startIdleWatch({ dialog: $("#idle-dlg"), getIdleMinutes: () => S.sessionPolicy?.idleMinutes || 0,
     ping: async () => { const m = await api("GET", "/api/auth/me"); if (m?.sessionPolicy) S.sessionPolicy = m.sessionPolicy; },
@@ -1214,9 +1225,9 @@ $("#stats-body").addEventListener("click", async (e) => {
 });
 $("#hist-mine").addEventListener("change", renderHistory);
 $("#hist-search").addEventListener("input", debounce(renderHistory, 300));
-$("#hist-export").addEventListener("click", async () => { try { const all = await history.getAllFull((i, n) => toast(`Готовлю экспорт: ${i} из ${n}…`, 60000)); exportHistoryJson(all); toast(`Экспортировано анализов: ${all.length}`); } catch (e) { toast("Экспорт: " + e.message, 7000); } });
-$("#hist-import").addEventListener("click", () => $("#hist-import-file").click());
-$("#hist-import-file").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; try { await importDoc(JSON.parse(await f.text())); } catch (err) { toast("Импорт: " + err.message, 6000); } e.target.value = ""; });
+$("#hist-export")?.addEventListener("click", async () => { try { const all = await history.getAllFull((i, n) => toast(`Готовлю экспорт: ${i} из ${n}…`, 60000)); exportHistoryJson(all); toast(`Экспортировано анализов: ${all.length}`); } catch (e) { toast("Экспорт: " + e.message, 7000); } });
+$("#hist-import")?.addEventListener("click", () => $("#hist-import-file").click());
+$("#hist-import-file")?.addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; try { await importDoc(JSON.parse(await f.text())); } catch (err) { toast("Импорт: " + err.message, 6000); } e.target.value = ""; });
 
 // ---------- settings tab ----------
 // Подписи к моделям живут НА СЕРВЕРЕ и приходят закрытым ответом GET /api/models (spec 031, D2):
@@ -1471,6 +1482,9 @@ async function migrateLocalHistory(msgEl) {
 }
 async function offerLocalMigration() {
   if (localStorage.getItem("fba_migrated")) return;
+  // Перенос идёт тем же POST /api/analyses/import, а он с 16.12.2026 только для администратора.
+  // Предложить перенос и упереться в отказ — хуже, чем не предлагать: человек решит, что сломалось.
+  if (S.user?.role !== "admin") return;
   const docs = await localHistory.readAll();
   if (!docs.length) { localStorage.setItem("fba_migrated", "1"); return; }
   const bar = $("#migrate-bar");
