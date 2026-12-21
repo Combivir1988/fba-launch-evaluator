@@ -108,7 +108,10 @@ if (localStorage.getItem("fba_side") === "collapsed") setSide(true, true); // п
 // ---------- tabs ----------
 $$(".topbar nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
 // Открытый раздел живёт в адресе (#history) и запоминается в браузере: после F5 открывается тот же раздел, ссылку на раздел можно переслать.
-const TABS = ["analysis", "history", "stats", "ideas", "settings", "thresholds", "help"];
+// Справка приходит только администратору: сервер вырезает её из страницы остальным (21.12.2026).
+// Поэтому список вкладок строится по ТОМУ, ЧТО ПРИШЛО, а не по памяти — иначе показ вкладки
+// упёрся бы в несуществующий узел, и приложение падало бы на ровном месте.
+const TABS = ["analysis", "history", "stats", "ideas", "settings", "thresholds", "help"].filter((t) => document.getElementById(`tab-${t}`));
 const wantedTab = () => { const h = location.hash.slice(1); if (TABS.includes(h)) return h; try { const t = localStorage.getItem("fba_tab"); if (TABS.includes(t)) return t; } catch {} return "analysis"; };
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h)) showTab(h); });
 function showTab(name) {
@@ -1581,7 +1584,8 @@ function renderThresholds() {
     if (Array.isArray(v)) return `<div class="field"><label title="${esc(g + "." + k)}">${esc(label)}${changed ? ' <span class="chip warn">изменено</span>' : ""}</label><input data-thr="${g}.${k}" data-arr="1" value="${v.join(", ")}">${hint}</div>`;
     return "";
   }).join("")}</div>`).join("");
-  $("#help-ver").textContent = METHODOLOGY_VERSION; renderPresetBar();
+  if ($("#help-ver")) $("#help-ver").textContent = METHODOLOGY_VERSION;
+  renderPresetBar();
 }
 // ---------- личные наборы порогов (spec 011): хранятся в настройках учётной записи, применяются к анализу только кнопкой ----------
 const presets = () => (Array.isArray(S.user?.settings?.thresholdPresets) ? S.user.settings.thresholdPresets : []);
@@ -1621,7 +1625,7 @@ const showApp = () => document.body.classList.remove("booting");
 (async function init() {
   const startTab = wantedTab(); // до загрузки анализа: она сама переключает на «Анализ»
   try { R().initTips(); R().annotateInputs($(".side")); } catch (e) { console.warn("tips", e); } // подсказки у полей панели (spec 006)
-  $("#help-ver").textContent = METHODOLOGY_VERSION;
+  if ($("#help-ver")) $("#help-ver").textContent = METHODOLOGY_VERSION;
   try { const h = await fetch("/api/health").then((r) => r.json()); S.pageLoad = h.pageLoad !== false; } catch {}
   if (!window.Chart) toast("Chart.js не загрузился — графики не будут отрисованы. Проверьте блокировщик скриптов.", 10000);
 

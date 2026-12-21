@@ -537,9 +537,29 @@ export function createApp(cfg = configFromEnv(), deps = {}) {
     const html = google.enabled ? loginHtml.replace("<html lang=\"ru\">", '<html lang="ru" data-google="1">') : loginHtml;
     res.set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).send(html);
   });
+  // Справка — только администратору (решение владельца 2026-12-21).
+  // Прятать вкладку в браузере было бы неправдой: текст Справки лежит в index.html, который
+  // получает КАЖДЫЙ, и читается через «просмотр кода» или сохранение страницы. Поэтому раздел
+  // ВЫРЕЗАЕТСЯ НА СЕРВЕРЕ: кто не администратор, тот его просто не получает. Это та же граница,
+  // что в spec 031 у ответа о состоянии: браузер не может показать то, чего ему не прислали.
+  let appHtml = null, appHtmlNoHelp = null;
+  const HELP_SECTION = /\n[ \t]*<section id="tab-help"[\s\S]*?<\/section>/;
+  const HELP_TAB = /\n[ \t]*<button data-tab="help">[\s\S]*?<\/button>/;
+  const pageHtml = (user) => {
+    if (appHtml === null) {
+      appHtml = readFileSync(join(root, "public", "index.html"), "utf8");
+      const cut = appHtml.replace(HELP_SECTION, "").replace(HELP_TAB, "");
+      // Вырезание обязано СРАБОТАТЬ. Молча отдать полную страницу — худший исход: запрет
+      // выглядел бы выполненным. Если разметка переедет, падает сторож, а не тишина.
+      if (cut === appHtml || /tab-help/.test(cut)) throw new Error("index.html: раздел Справки не вырезался — проверьте разметку");
+      appHtmlNoHelp = cut;
+    }
+    return user?.role === "admin" ? appHtml : appHtmlNoHelp;
+  };
+  const sendPage = (res, user) => res.set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" }).send(pageHtml(user));
   const pageGuard = async (req, res, next) => {
     const token = readCookie(req);
-    try { if (token && (await sessions.resolveSession(token))) return next(); }
+    try { const s = token && (await sessions.resolveSession(token)); if (s) return sendPage(res, s.user); }
     catch { return next(); } // хранилище недоступно — отдаём приложение, оно объяснит само
     const back = req.originalUrl.startsWith("/index.html") ? "/" + req.originalUrl.slice("/index.html".length) : req.originalUrl;
     res.set("Cache-Control", "no-store").redirect(302, "/login.html?next=" + encodeURIComponent(back));
