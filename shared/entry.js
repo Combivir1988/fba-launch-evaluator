@@ -6,6 +6,7 @@
 // Чистые функции: одинаково работают в браузере и в тестах. Когда данных мало — возвращают причину, а не оценку «на глаз».
 import { median, monthsSince } from "./num.js";
 import { mergedPoeNotes } from "./merge-poe.js";
+import { shareLong, shareRecent, shareLongPeriod } from "./poe-view.js";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const num = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -19,7 +20,7 @@ export function percentile(arr, p) {
 }
 
 /** Доля кликов товара: за 90 дней (ближе к «сейчас»), запасной вариант — за 360. */
-function clickShare(a) { return isNum(a.clickShareT90) && a.clickShareT90 > 0 ? { share: a.clickShareT90, period: "T90" } : isNum(a.clickShareT360) && a.clickShareT360 > 0 ? { share: a.clickShareT360, period: "T360" } : null; }
+function clickShare(a) { const r = shareRecent(a), l = shareLong(a); return isNum(r) && r > 0 ? { share: r, period: "T90" } : isNum(l) && l > 0 ? { share: l, period: shareLongPeriod(a) } : null; }
 
 // Доля товаров POE, найденных в Xray. Ноль означает, что файлы описывают РАЗНЫЕ ниши: продажи, возраст листинга и проверку
 // унаследованных отзывов мы берём из Xray по ASIN, и при нулевом совпадении они просто пустеют — без этой проверки причина не видна (2026-10-02).
@@ -35,14 +36,14 @@ export function sourceOverlap(xray, poe) {
 
 /** Продажи в месяц на 1 % кликов ниши — по товарам, которые есть и в Xray (продажи), и в POE (доля кликов). */
 export function salesPerClickPct(xray, poe, th) {
-  const out = { ok: false, reason: null, n: 0, median: null, p25: null, p75: null, fallbackT360: 0, rows: [] };
+  const out = { ok: false, reason: null, n: 0, median: null, p25: null, p75: null, fallbackLong: 0, fallbackPeriod: null, rows: [] };
   if (!xray?.asins?.length || !poe?.asinMetrics?.length) { out.reason = !poe?.asinMetrics?.length ? "нужен POE: доли кликов по товарам есть только там" : "нужен Xray: продажи по товарам есть только там"; return out; }
   if (!xray.flags?.hasAsinSales) { out.reason = "в Xray нет колонки продаж в штуках (ASIN Sales) — продажи на 1 % кликов не посчитать"; return out; }
   const sales = new Map(xray.asins.map((a) => [up(a.asin), a]));
   for (const p of poe.asinMetrics) {
     const x = sales.get(up(p.asin)); const cs = clickShare(p);
     if (!x || !cs || !isNum(x.asinSales) || x.asinSales <= 0) continue;
-    if (cs.period === "T360") out.fallbackT360++;
+    if (cs.period !== "T90") { out.fallbackLong++; out.fallbackPeriod = cs.period; }
     out.rows.push({ asin: up(p.asin), brand: p.brand, sales: x.asinSales, share: cs.share, per1pct: x.asinSales / (cs.share * 100) });
   }
   out.n = out.rows.length;

@@ -77,7 +77,10 @@ test("вся ниша моложе 2 месяцев — нижний фильт�
   const young = { asins: xray.asins.map((x) => ({ ...x, creationDate: "2026-08-20" })), flags: xray.flags };
   const c = newEntrantCohort(young, poe, TH.entry, REF); assert.equal(c.ageFilterSkipped, true); assert.equal(c.excluded.tooYoung, 0); assert.ok(c.size > 0);
   const noT90 = { ...poe, asinMetrics: poe.asinMetrics.map((p, i) => (i < 10 ? { ...p, clickShareT90: null } : p)) };
-  assert.equal(salesPerClickPct(xray, noT90, TH.entry).fallbackT360, 10);
+  // spec 032: счётчик назван по смыслу («взята доля за длинный период»), а период назван рядом —
+  // у прежнего формата Amazon это 360 дней, у нового 180.
+  const per = salesPerClickPct(xray, noT90, TH.entry);
+  assert.equal(per.fallbackLong, 10); assert.equal(per.fallbackPeriod, "T360");
 });
 
 test("FR-013: ценовой диапазон не меняет трафик, когорту и отзывы", () => {

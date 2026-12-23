@@ -108,6 +108,9 @@ export function parsePoe(obj) {
 
 /** Оценка месячной выручки ниши по POE (прокси, систематически занижает — SKILL 1a). */
 export function poeRevenueProxy(poe) {
+  // Новый формат Amazon (spec 032) проданных единиц не сообщает вовсе. Без этой проверки поля были бы
+  // undefined, сравнение `!== null` пропустило бы их, и оценка выручки вышла бы NaN — поймано воротами SC-004.
+  if (poe?.format === 2) return null;
   const s = poe?.nicheSummary; if (!s) return null;
   const units = (s.minUnitsT360 !== null && s.maxUnitsT360 !== null) ? (s.minUnitsT360 + s.maxUnitsT360) / 2 : (s.maxUnitsT360 ?? s.minUnitsT360);
   if (units === null || s.avgPrice === null) return null;

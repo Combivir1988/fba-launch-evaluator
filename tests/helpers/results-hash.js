@@ -83,6 +83,12 @@ export function stripNew(results) {
   for (const it of Object.values(r.criterion1?.items || {})) delete it.decidedBy;
   // spec 026: ДОБАВОЧНЫЕ поля сезонности. Перечень поимённый — extra есть и у 1f (spec 019), и его трогать нельзя.
   for (const k of ["downShare", "depth", "months", "monthsLabel", "dips", "longest", "lowOf", "downWeeks", "normal", "weeks"]) delete r.criterion1?.items?.["1g"]?.extra?.[k];
+  // spec 032: ДОБАВОЧНЫЕ поля нового формата данных Amazon. poeInfo — формат файла ниши, периоды
+  // показателей и перечень частей: он подписывает числа и ничего не решает. step и downMonths — шаг
+  // ряда сезонности. Исключены ДО появления в расчёте (приём spec 024): у падения отпечатка должна
+  // быть одна причина. Всё остальное сверяется как раньше — прежние файлы обязаны не сдвинуться.
+  delete r.poeInfo;
+  for (const k of ["step", "downMonths"]) delete r.criterion1?.items?.["1g"]?.extra?.[k];
   if (r.competition) { delete r.competition.amazonAsins; delete r.competition.amazonListings; delete r.competition.amazonRevenueShare; delete r.competition.own; delete r.competition.incumbent;
     // spec 019: добавочные поля — концентрация, поясняющие числа и летаргия. На то, что ядро считало раньше, они не влияют.
     delete r.competition.hhi; delete r.competition.top5ListingShare; delete r.competition.listingCount; delete r.competition.lethargyRevenueShare;

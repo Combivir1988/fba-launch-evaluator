@@ -28,6 +28,7 @@ import { scoreListing, listingBans } from "./listing-score.js";
 import { launchPlan } from "./launch-plan.js";
 import { marketStructure } from "./market-structure.js";
 import { productLine } from "./product-line.js";
+import { isV2, readyStat, termMonthlySv, monthlySvSource, poeInfoOf } from "./poe-view.js";
 
 export function compute(analysis) {
   const th = mergeThresholds(analysis.thresholds);
@@ -151,6 +152,9 @@ export function compute(analysis) {
     const draft = analysis.listing?.draft || null;
     results.stage3 = { keywords: kws, coverage: cov, bans, score: draft ? scoreListing({ listing: draft, keywords: kws.items, bans, th }) : null };
   }
+  // spec 032: формат файла ниши, периоды показателей и перечень частей. Поле ДОБАВОЧНОЕ — оно подписывает
+  // числа и ничего не решает; дописано в явный перечень здесь, иначе молча не доехало бы до экрана.
+  results.poeInfo = poeInfoOf(whole.poe);
   results.borderline = borderline(results, th);
   results.verdict = verdictCeiling(results);
   results.computedAt = new Date().toISOString();
@@ -171,10 +175,11 @@ function reconciliation(p) {
   if (c1["1a"].source === "xray" && typeof c1["1a"].proxyValue === "number") push("Выручка ниши, $/мес", { src: "Xray", value: c1["1a"].value }, { src: "POE прокси", value: c1["1a"].proxyValue });
   // Сверка берёт долю топ-5 брендов напрямую из конкуренции, а не из подпункта 1f: с spec 019 подпункт меряет
   // концентрацию (число шкалы 0…10 000), и сравнивать его с долей кликов POE было бы сравнением разных величин.
-  { const poeTop5 = p.poe?.launchPotential?.top5BrandsClickShareT360?.current;
+  { const poeTop5 = readyStat(p.poe, "top5Brands")?.current;
     if (p.competition.source === "xray" && typeof poeTop5 === "number") push("Top-5 брендов, доля", { src: "Xray revenue", value: p.competition.top5Share }, { src: "POE click share", value: poeTop5 }); }
   if (c1["1b"].source === "xray" && typeof p.poe?.nicheSummary?.avgPrice === "number") push("Средняя цена, $", { src: "Xray медиана", value: c1["1b"].value }, { src: "POE avgPrice", value: p.poe.nicheSummary.avgPrice });
-  if (p.traffic.source === "cerebro" && p.poe?.searchTermMetrics?.length) push("SV главного ключа, /мес", { src: "Cerebro", value: p.traffic.svCore }, { src: "POE T360/12", value: (p.poe.searchTermMetrics[0].svT360 ?? 0) / 12 });
-  if (p.competition.source === "xray" && typeof p.poe?.launchPotential?.avgReviewCount?.current === "number") push("Среднее отзывов", { src: "Xray", value: p.competition.reviewBarrier.avg }, { src: "POE", value: p.poe.launchPotential.avgReviewCount.current });
+  if (p.traffic.source === "cerebro" && p.poe?.searchTermMetrics?.length) push("SV главного ключа, /мес", { src: "Cerebro", value: p.traffic.svCore }, { src: monthlySvSource(p.poe), value: isV2(p.poe) ? termMonthlySv(p.poe.searchTermMetrics[0], p.poe) : (termMonthlySv(p.poe.searchTermMetrics[0], p.poe) ?? 0) });
+  { const poeAvgReviews = readyStat(p.poe, "avgReviewCount")?.current;
+    if (p.competition.source === "xray" && typeof poeAvgReviews === "number") push("Среднее отзывов", { src: "Xray", value: p.competition.reviewBarrier.avg }, { src: "POE", value: poeAvgReviews }); }
   return out;
 }

@@ -2,6 +2,7 @@
 import { round } from "./num.js";
 import { gateStatuses } from "./verdict-rules.js";
 import { inBand } from "./price-band.js";
+import { isV2, periodsOf, shareLong, aiNicheBlock } from "./poe-view.js";
 
 const r2 = (v) => round(v, 2), r3 = (v) => round(v, 3);
 
@@ -72,7 +73,7 @@ export function buildAiPayload(analysis, ctx = null) {
     // Деньги по месяцам (spec 005): стоп-вопрос о бюджете оценивается по peakInvestment.
     // spec 020: один вывод о структуре рынка и числа под ним
     marketStructure: R.marketStructure?.verdict ? { verdict: R.marketStructure.verdict, text: R.marketStructure.text,
-      demandGrowthT360: r3(R.marketStructure.demandDirection.value), top5BrandsNow: r3(R.marketStructure.concentrationDirection.now),
+      [isV2(agg.poe) ? "demandGrowth12m" : "demandGrowthT360"]: r3(R.marketStructure.demandDirection.value), top5BrandsNow: r3(R.marketStructure.concentrationDirection.now),
       top5BrandsYearAgo: r3(R.marketStructure.concentrationDirection.yearAgo), concentrationLevel: R.marketStructure.concentrationLevel } : null,
     // spec 020: пороги вмешательства после запуска — посчитаны из экономики этой ниши
     launchPlan: R.launchPlan ? { pending: R.launchPlan.pending, missing: R.launchPlan.missing,
@@ -99,8 +100,11 @@ export function buildAiPayload(analysis, ctx = null) {
     patentScan: analysis.patents ? { status: analysis.patents.status, summary: analysis.patents.summary, feature: analysis.patents.feature, top: (analysis.patents.items || []).slice(0, 6).map((x) => ({ number: x.number, risk: x.risk, expired: x.expired, claimed: x.claimed, overlap: x.overlap, designAround: x.designAround })) } : null,
     poe: agg.poe ? {
       mergedFrom: agg.poe.merged ? { note: "POE собран из нескольких ниш Amazon: товары и запросы учтены по одному разу, доли кликов пересчитаны от общих кликов; счётные показатели сложены (при общих товарах — верхняя оценка), средние взвешены по кликам ниш, значения «квартал/год назад» для долей топ-брендов и топ-товаров отсутствуют", niches: agg.poe.merged.niches.map((n) => ({ title: n.title, products: n.asins, weight: r3(n.weight) })), sharedProducts: agg.poe.merged.overlapAsins, sharedQueries: agg.poe.merged.overlapTerms, trends: agg.poe.merged.trendsFrom === "common" ? "сложены по общим неделям" : "взяты по самой крупной нише" } : null,
-      summary: agg.poe.nicheSummary, launchPotential: pick(agg.poe.launchPotential, ["productCount", "brandCount", "sellingPartnerCount", "newProductsLaunchedT360", "successfulLaunchesT360", "avgReviewCount", "avgReviewRating", "sponsoredProductsPercentage", "top5BrandsClickShareT360", "top20ProductsClickShareT360", "avgProductPrice", "avgOOSRate"]),
-      terms: agg.poe.searchTermMetrics.slice(0, 20).map((t) => ({ term: t.term, svT360: t.svT360, growthYoy: r3(t.growthT360Yoy), conv: r3(t.convT360), clickShare: r3(t.clickShareT360), topClicked: t.topClicked.map((x) => x.asin) })),
+      // spec 032: у нового формата Amazon каждое число идёт с именем своего периода — модель не должна получить
+      // объём за 30 дней под именем годового. Для прежнего формата набор и ключи прежние.
+      ...(isV2(agg.poe) ? { format: "Purchase Intent (новый формат Amazon)", periods: periodsOf(agg.poe),
+        absent: "проданных единиц, доли возвратов, числа успешных запусков, доли рекламы и текстовых выводов Amazon в этом формате нет — это отсутствие данных, а не нули" } : {}),
+      ...aiNicheBlock(agg.poe, pick, r3),
       reviews: { negative: agg.poe.pdr.negative, positive: agg.poe.pdr.positive, returns: agg.poe.pdr.returns },
       insights: Object.fromEntries(Object.entries(agg.poe.insights || {}).map(([k, v]) => [k, String(v).slice(0, 1200)])),
     } : null,
@@ -141,7 +145,7 @@ function topAsins(agg, inp, band) {
       .map((a) => ({ asin: a.asin, brand: a.brand, title: a.title.slice(0, 90), price: a.price, revenue: r2(a.asinRevenue), sales: a.asinSales, reviews: a.reviews, rating: a.rating, created: a.creationDate, mine: my.has(a.asin) || (inp.myBrand && a.brand.toLowerCase() === inp.myBrand.toLowerCase()) }));
   }
   if (agg.poe?.asinMetrics?.length) {
-    return agg.poe.asinMetrics.filter(keep).slice(0, 20).map((a) => ({ asin: a.asin, brand: a.brand, title: a.title.slice(0, 90), price: r2(a.price), clickShare: r3(a.clickShareT360), reviews: a.reviews, rating: a.rating, launched: a.launchDate, mine: my.has(a.asin) || (inp.myBrand && a.brand.toLowerCase() === inp.myBrand.toLowerCase()) }));
+    return agg.poe.asinMetrics.filter(keep).slice(0, 20).map((a) => ({ asin: a.asin, brand: a.brand, title: a.title.slice(0, 90), price: r2(a.price), clickShare: r3(shareLong(a)), reviews: a.reviews, rating: a.rating, launched: a.launchDate, mine: my.has(a.asin) || (inp.myBrand && a.brand.toLowerCase() === inp.myBrand.toLowerCase()) }));
   }
   return [];
 }

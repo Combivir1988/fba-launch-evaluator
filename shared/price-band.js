@@ -1,6 +1,7 @@
 // Ценовой диапазон анализа (spec 003). Фильтр строит «вид» на листинги ДО расчётов: конкуренция считается по виду,
 // спрос и размер рынка — по всей нише (см. specs/003-price-band-filter/research.md, R1–R3).
 import { toNum, sum, mean } from "./num.js";
+import { shareLong, shareLongKey, withBandRows } from "./poe-view.js";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const bound = (v) => { if (v === null || v === undefined || v === "") return null; const n = typeof v === "number" ? v : toNum(String(v)); return n; };
@@ -49,7 +50,7 @@ export function applyPriceBand(p) {
   summary.myPriceOutside = isNum(myPrice) && !inBand(myPrice, band);
   if (!source) { summary.inCount = 0; summary.noPrice = 0; summary.sample = "insufficient"; return { view: { xray: p.xray, poe: p.poe }, summary }; }
 
-  const all = xr || pm; const weight = (a) => (xr ? a.asinRevenue : a.clickShareT360) ?? 0;
+  const all = xr || pm; const weight = (a) => (xr ? a.asinRevenue : shareLong(a)) ?? 0;
   const kept = all.filter((a) => inBand(a.price, band));
   summary.inCount = kept.length; summary.noPrice = all.filter((a) => !isNum(a.price)).length;
   summary.revenueAll = sum(all.map(weight)); summary.revenueBand = sum(kept.map(weight));
@@ -65,11 +66,11 @@ export function applyPriceBand(p) {
     const poeRows = xr ? inPoe : (summary.sample === "insufficient" ? [] : inPoe);
     // Доли кликов внутри коридора нормируются на клики коридора; сводные показатели всей ниши (топ-5/топ-20 брендов, средние отзывы, средняя цена)
     // из POE заменяются расчётом по листингам диапазона — иначе модуль конкуренции взял бы цифры всей ниши.
-    const total = sum(poeRows.map((a) => a.clickShareT360 ?? 0));
-    const scaled = poeRows.map((a) => ({ ...a, clickShareT360: total > 0 && isNum(a.clickShareT360) ? a.clickShareT360 / total : a.clickShareT360 }));
+    // Доля пишется в поле СВОЕГО периода (360 дней у прежнего формата Amazon, 180 у нового) — spec 032.
+    const total = sum(poeRows.map((a) => shareLong(a) ?? 0));
+    const scaled = poeRows.map((a) => { const k = shareLongKey(a), v = a[k]; return { ...a, [k]: total > 0 && isNum(v) ? v / total : v }; });
     const prices = poeRows.map((a) => a.price).filter(isNum);
-    const lp = p.poe.launchPotential ? { ...p.poe.launchPotential, top5BrandsClickShareT360: undefined, top20BrandsClickShareT360: undefined, avgReviewCount: undefined } : p.poe.launchPotential;
-    poe = { ...p.poe, asinMetrics: scaled, launchPotential: lp, nicheSummary: p.poe.nicheSummary ? { ...p.poe.nicheSummary, avgPrice: prices.length ? mean(prices) : null } : p.poe.nicheSummary };
+    poe = withBandRows(p.poe, scaled, prices.length ? mean(prices) : null);
   }
   return { view: { xray, poe }, summary };
 }

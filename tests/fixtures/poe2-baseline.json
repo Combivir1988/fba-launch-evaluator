@@ -1,0 +1,1321 @@
+{
+ "takenAt": "2026-12-23",
+ "note": "Базовый замер ДО spec 032 (новый формат POE). Названий ниш и идентификаторов нет намеренно: фикстура уходит в публичный репозиторий.",
+ "total": 78,
+ "computed": 76,
+ "empty": 2,
+ "failed": 0,
+ "g1Status": {
+  "ok": 49,
+  "warn": 10,
+  "fail": 13,
+  "na": 4
+ },
+ "h1Status": {
+  "ok": 47,
+  "warn": 17,
+  "na": 7,
+  "fail": 5
+ },
+ "verdicts": {
+  "no_go": 52,
+  "go": 2,
+  "rework": 19,
+  "go_conditional": 3
+ },
+ "c1pass": 17,
+ "items": [
+  {
+   "hash": "3cdbbc69aef132d9",
+   "g": [
+    0.057692307692307696,
+    "ok"
+   ],
+   "h": [
+    0.5972222222222222,
+    "ok"
+   ],
+   "c1ok": 8,
+   "verdict": "no_go",
+   "gate": "Стоп-вопросы",
+   "sc": 69.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "40a08c405fd52323",
+   "g": [
+    0.09615384615384616,
+    "warn"
+   ],
+   "h": [
+    0.1935483870967742,
+    "warn"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 44.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "c52d32b0ae13d4ac",
+   "g": [
+    0.3076923076923077,
+    "fail"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 61,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "59580cf558ea6094",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 59.875,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "0f6cbbf6e30ea962",
+   "g": [
+    0.2692307692307692,
+    "fail"
+   ],
+   "h": [
+    0.25,
+    "warn"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 47.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "1789dd1b39427341",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.46153846153846156,
+    "ok"
+   ],
+   "c1ok": 8,
+   "verdict": "go",
+   "gate": "все гейты пройдены",
+   "sc": 73,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "6ecbea690eae2a8e",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.34615384615384615,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 42,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "133be10c33b509ce",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.34615384615384615,
+    "ok"
+   ],
+   "c1ok": 8,
+   "verdict": "no_go",
+   "gate": "Критерий 8",
+   "sc": 71.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "a2271a2940dd701a",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0,
+    "fail"
+   ],
+   "c1ok": 6,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 43.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "3f12f505a12a3a96",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.9166666666666666,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 52.666666666666664,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "dbe0c7c33b52c980",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 62,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "51114a5bac717c6d",
+   "g": [
+    0.21153846153846154,
+    "fail"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 50,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "775806b8b60d8024",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 53.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "22247c323f9c97ee",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 39.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "2a6d9415205267f1",
+   "g": [
+    null,
+    "na"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 4,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 52.666666666666664,
+   "poeFormat": 1,
+   "hasPoe": false
+  },
+  {
+   "hash": "54078c6314d144ad",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.5,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 40.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "b6f7ecbc62457a14",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6153846153846154,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "rework",
+   "gate": "Критерии 3–8",
+   "sc": 62,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "e738d7874004aa16",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.7916666666666666,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 59.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "f85d20439d5b6638",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6666666666666666,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 39.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "2a3a20ade703b31d",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.4,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "no_go",
+   "gate": "Стоп-вопросы",
+   "sc": 43.33333333333333,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "f8e673de9dcd0903",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.4,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Стоп-вопросы",
+   "sc": 53.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "184e6031de783500",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 55.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "905a831806563bb5",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.7777777777777778,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 44.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "d6eb40b15828b75e",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 46.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "f81e1f5307f60261",
+   "g": [
+    0.28846153846153844,
+    "fail"
+   ],
+   "h": [
+    0.08333333333333333,
+    "fail"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 45.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "57bd2e0edcdd7047",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.8571428571428571,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 42,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "47abdbd10c715815",
+   "g": [
+    0.46153846153846156,
+    "fail"
+   ],
+   "h": [
+    0.3275862068965517,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 48.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "9bf0c7e9599e7251",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.25,
+    "warn"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 44.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "ddb914a027b725d0",
+   "g": [
+    0.11363636363636363,
+    "warn"
+   ],
+   "h": [
+    0.14285714285714285,
+    "warn"
+   ],
+   "c1ok": 1,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 43.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "640333d2a5551786",
+   "g": [
+    0.1346153846153846,
+    "warn"
+   ],
+   "h": [
+    0.11428571428571428,
+    "warn"
+   ],
+   "c1ok": 2,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 43.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "89f4a7f35797df3d",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.37037037037037035,
+    "ok"
+   ],
+   "c1ok": 7,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 43,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "bb6c3e2090903f2f",
+   "g": [
+    0.09615384615384616,
+    "warn"
+   ],
+   "h": [
+    0.6875,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 40.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "3c8f65add821aadd",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.5569620253164557,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 39.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "2b5e5b524112b3f2",
+   "g": [
+    null,
+    "na"
+   ],
+   "h": [
+    0.16666666666666666,
+    "warn"
+   ],
+   "c1ok": 2,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 44.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "18c599c2f2749454",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 58.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "8a00c7c02f464e0d",
+   "g": [
+    0.46153846153846156,
+    "fail"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 35,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "1e6bd748821f2b9a",
+   "g": [
+    0.21153846153846154,
+    "fail"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 3,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 43.33333333333333,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "b384a239833dd8f0",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6666666666666666,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 59.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "91d7e9ad13442249",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0,
+    "fail"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 36.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "ac21ba620dd908cb",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0,
+    "fail"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 56,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "238cdfbb1af73f38",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.25,
+    "warn"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Gate 2",
+   "sc": 45,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "33ac9f3cbc413217",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 52.666666666666664,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "a91da75fdaef69d1",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 40.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "6afe3eb7d21d946a",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.16666666666666666,
+    "warn"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 32.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "f733fc9f29d03760",
+   "g": [
+    0.038461538461538464,
+    "ok"
+   ],
+   "h": [
+    0.8571428571428571,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 56.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "26c05032afca84c6",
+   "g": [
+    0.15384615384615385,
+    "warn"
+   ],
+   "h": [
+    0.2857142857142857,
+    "warn"
+   ],
+   "c1ok": 2,
+   "verdict": "no_go",
+   "gate": "Gate 2",
+   "sc": 43.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "a5fb2dd5d3d58421",
+   "g": [
+    0.34615384615384615,
+    "fail"
+   ],
+   "h": [
+    0.9,
+    "ok"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 37.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "3ce16f1dc3ad9d42",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 60.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "9aff89ad7288840b",
+   "g": [
+    0.23076923076923078,
+    "fail"
+   ],
+   "h": [
+    0.6,
+    "ok"
+   ],
+   "c1ok": 7,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 54.66666666666666,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "98f299db65ccc0b4",
+   "g": [
+    0.21153846153846154,
+    "fail"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 2,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 41.00000000000001,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "496651e5c3ea0484",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 52,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "2e079d12f44cb96e",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 43.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "e8a7f5713a5e33ba",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0,
+    "fail"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 53.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "3ea14cd5bd271274",
+   "g": [
+    0.4166666666666667,
+    "fail"
+   ],
+   "h": [
+    0.12903225806451613,
+    "warn"
+   ],
+   "c1ok": 6,
+   "verdict": "go_conditional",
+   "gate": "Gate 1",
+   "sc": 53.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "2a67d2d636951e6f",
+   "g": [
+    0.038461538461538464,
+    "ok"
+   ],
+   "h": [
+    0.8571428571428571,
+    "ok"
+   ],
+   "c1ok": 8,
+   "verdict": "go_conditional",
+   "gate": "Gate 1",
+   "sc": 61.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "0b122f4877e69285",
+   "g": [
+    0.15384615384615385,
+    "warn"
+   ],
+   "h": [
+    0.39285714285714285,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 64.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "126fb8a3005e7ccc",
+   "g": [
+    0.1346153846153846,
+    "warn"
+   ],
+   "h": [
+    0.75,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "go_conditional",
+   "gate": "Gate 1",
+   "sc": 64.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "23ea1946f12841fa",
+   "g": [
+    0.038461538461538464,
+    "ok"
+   ],
+   "h": [
+    0.1111111111111111,
+    "warn"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 40.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "f939bcb5c169d4bf",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6764705882352942,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 40.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "e92c06a73dace33d",
+   "g": [
+    0.23076923076923078,
+    "fail"
+   ],
+   "h": [
+    0.625,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Amazon в нише",
+   "sc": 31.999999999999996,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "57357603fb6d98ca",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.10526315789473684,
+    "warn"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 58,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "12b1e5f72b1ceff9",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.2857142857142857,
+    "warn"
+   ],
+   "c1ok": 4,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 51.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "695b583c9a29bb74",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    1,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 42.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "89392dfe8d3c8185",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.9333333333333333,
+    "ok"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Критерий 6",
+   "sc": 58.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "77b39e59f4cc79dd",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 40.75,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "76929215d978bd29",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.96,
+    "ok"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Критерий 8",
+   "sc": 52,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "51e6d9e8f0b6836a",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6412213740458015,
+    "ok"
+   ],
+   "c1ok": 7,
+   "verdict": "go",
+   "gate": "все гейты пройдены",
+   "sc": 72,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "77413cb756389f51",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.19672131147540983,
+    "warn"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 53.33333333333333,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "d0d5350d49d339ed",
+   "g": [
+    0.16,
+    "warn"
+   ],
+   "h": [
+    0.12,
+    "warn"
+   ],
+   "c1ok": 3,
+   "verdict": "no_go",
+   "gate": "Критерий 8",
+   "sc": 54,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "e6b440fc622c179f",
+   "g": [
+    0.08,
+    "warn"
+   ],
+   "h": [
+    0.14,
+    "warn"
+   ],
+   "c1ok": 3,
+   "verdict": "rework",
+   "gate": "Критерий 1",
+   "sc": 57,
+   "poeFormat": 1,
+   "hasPoe": false
+  },
+  {
+   "hash": "8aedf59dca953357",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.8028169014084507,
+    "ok"
+   ],
+   "c1ok": 7,
+   "verdict": "no_go",
+   "gate": "Стоп-вопросы",
+   "sc": 68.25,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "0115904d786af80b",
+   "g": [
+    0.1,
+    "warn"
+   ],
+   "h": [
+    0.1820388349514563,
+    "warn"
+   ],
+   "c1ok": 5,
+   "verdict": "no_go",
+   "gate": "Gate 1",
+   "sc": 55.5,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "83a6c745d54f2140",
+   "g": [
+    0.2692307692307692,
+    "fail"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 3,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 41.00000000000001,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "97a96215d56327a4",
+   "g": [
+    0,
+    "ok"
+   ],
+   "h": [
+    0.6666666666666666,
+    "ok"
+   ],
+   "c1ok": 6,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 62.666666666666664,
+   "poeFormat": 1,
+   "hasPoe": true
+  },
+  {
+   "hash": "5539eefb299da52f",
+   "g": [
+    null,
+    "na"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 4,
+   "verdict": "no_go",
+   "gate": "Стоп-вопросы",
+   "sc": 37.11111111111111,
+   "poeFormat": 1,
+   "hasPoe": false
+  },
+  {
+   "hash": "7ed1b4b66b98b2e8",
+   "g": [
+    null,
+    "na"
+   ],
+   "h": [
+    null,
+    "na"
+   ],
+   "c1ok": 5,
+   "verdict": "rework",
+   "gate": "Критерий 2",
+   "sc": 52.666666666666664,
+   "poeFormat": 1,
+   "hasPoe": false
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 // Картинка ниши: по названию «dog calming diffuser» не видно, что это за товар, поэтому берём фото листинга (2026-10-19).
 // Кого считаем «лицом ниши»: самый релевантный листинг выгрузки Xray — тот, что стоял выше всех в выдаче Amazon
 // (колонка Display Order; «3.1.» — вариация листинга «3.»). Без Display Order — самый выручечный; без Xray — верх POE по кликам.
+import { shareLong, shareRecent } from "./poe-view.js";
 const up = (s) => String(s || "").toUpperCase();
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 /** «3.» → 3, «3.1.» → 3.1; без номера — в конец. */
@@ -24,7 +25,7 @@ export function heroListing({ xray, poe, excludedBrands = [] } = {}) {
   }
   const ps = (poe?.asinMetrics || []).filter(ok);
   if (ps.length) {
-    const share = (p) => (isNum(p.clickShareT90) ? p.clickShareT90 : isNum(p.clickShareT360) ? p.clickShareT360 : -1);
+    const share = (p) => { const r = shareRecent(p), l = shareLong(p); return isNum(r) ? r : isNum(l) ? l : -1; };
     return pick([...ps].sort((a, b) => share(b) - share(a))[0], "poe");
   }
   return null;

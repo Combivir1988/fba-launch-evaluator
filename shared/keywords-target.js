@@ -6,6 +6,7 @@
 // а покупки из SQP остаются отдельным признаком и работают только при аудите своего листинга (2026-10-27).
 // Всё детерминированно, без AI.
 
+import { termShare, termConv, termMonthlySv, monthlySvDerived } from "./poe-view.js";
 /** Фраза как ключ объединения: регистр и лишние пробелы ничего не значат. */
 export const normPhrase = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -39,8 +40,10 @@ export function targetKeywords({ cerebro, poe, sqp, brands = [], th } = {}) {
   }
   for (const s of poe?.searchTermMetrics || []) {
     const it = put(s.term); if (!it) continue;
-    it.clickShare = num(s.clickShareT360); it.conv = num(s.convT360);
-    if (it.sv === null && isNum(s.svT360)) { it.sv = Math.round(s.svT360 / 12); it.svSource = "poe"; } // POE даёт год, нам нужен месяц
+    it.clickShare = num(termShare(s)); it.conv = num(termConv(s));
+    // Нужен объём за СРЕДНИЙ месяц: год / 12 у прежнего формата Amazon, 30 дней × коэффициент у нового (spec 032).
+    const mo = termMonthlySv(s, poe);
+    if (it.sv === null && isNum(mo)) { it.sv = Math.round(mo); it.svSource = "poe"; if (monthlySvDerived(poe)) it.svDerived = true; }
   }
   for (const r of sqp?.rows || []) {
     const it = put(r.query); if (!it) continue;

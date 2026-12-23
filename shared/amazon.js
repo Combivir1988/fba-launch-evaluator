@@ -1,5 +1,6 @@
 // Amazon как продавец в нише (spec 012 + spec 016): кто именно продаёт — своя марка Amazon или чужой бренд-вендор,
 // и насколько он велик. Против Amazon Basics заходить бессмысленно при любой доле; вендор опасен ровно по своей доле рынка.
+import { shareLong, shareRecent, isV2 } from "./poe-view.js";
 const AMZ_RE = /^amazon(\.com)?$/i;
 // Xray, колонка Fulfillment: FBA — чужой продавец на складе Amazon, MFN — свой склад, AMZ — продаёт сам Amazon.
 // Замер по 25 анализам (2026-10-23): листингов с AMZ — 597, из них 5 без Seller = Amazon, раньше они проходили мимо правила.
@@ -25,11 +26,12 @@ export function amazonBrandKind(brand) {
 export function vendorTrend(poe, brand) {
   const rows = (poe?.asinMetrics || []).filter((m) => norm(m.brand) === norm(brand));
   if (!rows.length) return null;
-  const sum = (k) => rows.reduce((s, m) => s + (typeof m[k] === "number" ? m[k] : 0), 0);
-  const t90 = sum("clickShareT90"), t360 = sum("clickShareT360");
-  if (!t90 || !t360) return null;
-  const delta = (t90 - t360) / t360;
-  return { t90, t360, delta, dir: delta > 0.15 ? "up" : delta < -0.15 ? "down" : "flat" };
+  const sum = (f) => rows.reduce((s, m) => { const v = f(m); return s + (typeof v === "number" ? v : 0); }, 0);
+  // Длинный период — 360 дней у прежнего формата Amazon и 180 у нового (spec 032): ключ результата называет свой.
+  const t90 = sum(shareRecent), long = sum(shareLong);
+  if (!t90 || !long) return null;
+  const delta = (t90 - long) / long, dir = delta > 0.15 ? "up" : delta < -0.15 ? "down" : "flat";
+  return isV2(poe) ? { t90, t180: long, delta, dir, period: "T180" } : { t90, t360: long, delta, dir };
 }
 
 /**

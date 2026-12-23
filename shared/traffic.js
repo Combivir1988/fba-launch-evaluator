@@ -1,6 +1,7 @@
 // Распределение трафика, Adj. SV (SKILL), концентрация кликов POE.
 import { sum, safeDiv, median } from "./num.js";
 import { tokens, brandMatcher } from "./parse-cerebro.js";
+import { isV2, termSv, termShare, termConv, termYoy, termMonthlySv, statCurrent, annualSvGrowth, recentSvGrowth, returnRate } from "./poe-view.js";
 
 export function traffic(p) {
   const { cerebro, poe, inputs, thresholds: th } = p;
@@ -41,30 +42,37 @@ export function traffic(p) {
   if (!out.source && poe?.searchTermMetrics?.length) {
     out.source = "poe";
     const terms = poe.searchTermMetrics;
-    const total = sum(terms.map((t) => t.svT360));
-    out.svCore = (terms[0]?.svT360 ?? 0) / 12;
-    out.adjSv = out.svCore + 0.4 * sum(terms.slice(1).map((t) => (t.svT360 ?? 0) / 12));
-    out.clusterSv = total / 12; out.clusterCount = terms.length;
-    out.top2Share = safeDiv(sum(terms.slice(0, 2).map((t) => t.svT360)), total);
+    // spec 032. Объём запроса «в месяц» — это СРЕДНИЙ месяц года: год / 12 у прежнего формата Amazon,
+    // 30 дней × коэффициент приведения у нового. Если у нового формата нет годового объёма (меньше двенадцати
+    // месячных точек), месячного объёма НЕТ — ноль дал бы подпункту 1c красный статус вместо «нет данных».
+    const total = sum(terms.map((t) => termSv(t)));
+    const mo = (t) => termMonthlySv(t, poe);
+    const noMonthly = isV2(poe) && typeof poe.nicheSummary?.monthlyFactor !== "number";
+    out.svCore = noMonthly ? null : (mo(terms[0]) ?? 0);
+    out.adjSv = noMonthly ? null : out.svCore + 0.4 * sum(terms.slice(1).map((t) => mo(t) ?? 0));
+    out.clusterSv = noMonthly ? null : isV2(poe) ? sum(terms.map((t) => mo(t) ?? 0)) : total / 12; out.clusterCount = terms.length;
+    out.top2Share = safeDiv(sum(terms.slice(0, 2).map((t) => termSv(t))), total);
     out.relevantCount = terms.length; out.groups = null;
-    out.cluster = terms.slice(0, 40).map((t) => ({ phrase: t.term, sv: Math.round((t.svT360 ?? 0) / 12), svTrend: t.growthT360Yoy !== null ? t.growthT360Yoy * 100 : null, bid: null, competingProducts: null, abaClickShare: t.clickShareT360, conv: t.convT360 }));
+    out.cluster = terms.slice(0, 40).map((t) => ({ phrase: t.term, sv: noMonthly ? null : Math.round(mo(t) ?? 0), svTrend: termYoy(t) !== null ? termYoy(t) * 100 : null, bid: null, competingProducts: null, abaClickShare: termShare(t), conv: termConv(t) }));
     out.status = out.top2Share !== null && out.top2Share > th.traffic.top2ShareMax ? "warn" : "ok";
   }
   if (poe) {
-    const lp = poe.launchPotential || {};
     const terms = poe.searchTermMetrics || [];
-    const totalSv = sum(terms.map((t) => t.svT360)) || 1;
-    const conv = terms.length ? sum(terms.map((t) => (t.convT360 ?? 0) * (t.svT360 ?? 0))) / totalSv : null;
-    const sponsored = lp.sponsoredProductsPercentageT360?.current ?? lp.sponsoredProductsPercentage?.current ?? null;
+    const totalSv = sum(terms.map((t) => termSv(t))) || 1;
+    const conv = terms.length ? sum(terms.map((t) => (termConv(t) ?? 0) * (termSv(t) ?? 0))) / totalSv : null;
+    const sponsored = statCurrent(poe, "sponsoredPct");
+    // Ключ роста называет СВОЙ период: у нового формата Amazon (spec 032) годовой рост выведен из месячных
+    // точек («двенадцать месяцев против предыдущих двенадцати»), а квартального нет вовсе.
+    const growth = isV2(poe) ? { svGrowth12m: annualSvGrowth(poe) ?? null } : { svGrowthT360: annualSvGrowth(poe) ?? null, svGrowthT90: recentSvGrowth(poe) ?? null };
     out.poeConcentration = {
-      top5Brands: lp.top5BrandsClickShareT360?.current ?? null, top20Brands: lp.top20BrandsClickShareT360?.current ?? null,
-      top5Products: lp.top5ProductsClickShareT360?.current ?? null, top20Products: lp.top20ProductsClickShareT360?.current ?? null,
-      sponsoredPct: sponsored, searchConv: conv, returnRate: poe.nicheSummary?.returnRateT360 ?? null,
-      svGrowthT360: poe.nicheSummary?.searchVolumeGrowthT360 ?? null, svGrowthT90: poe.nicheSummary?.searchVolumeGrowthT90 ?? null,
+      top5Brands: statCurrent(poe, "top5Brands"), top20Brands: statCurrent(poe, "top20Brands"),
+      top5Products: statCurrent(poe, "top5Products"), top20Products: statCurrent(poe, "top20Products"),
+      sponsoredPct: sponsored, searchConv: conv, returnRate: returnRate(poe) ?? null,
+      ...growth,
       flags: {
         unmetDemand: conv !== null && conv < th.poe.searchConvLow,
         adWar: sponsored !== null && sponsored > th.poe.sponsoredHigh,
-        top20Heavy: (lp.top20ProductsClickShareT360?.current ?? 0) > th.poe.top20ProductsHigh,
+        top20Heavy: (statCurrent(poe, "top20Products") ?? 0) > th.poe.top20ProductsHigh,
       },
     };
   }

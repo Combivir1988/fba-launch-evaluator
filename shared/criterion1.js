@@ -3,6 +3,7 @@
 import { sum, median, relDelta, safeDiv } from "./num.js";
 import { poeRevenueProxy } from "./parse-poe.js";
 import { seasonality } from "./seasonality.js";
+import { isV2, readyStat, annualSvGrowth, monthlySvNote } from "./poe-view.js";
 
 const item = (o) => ({ value: null, unit: "", threshold: "", status: "na", source: null, note: "", ...o });
 const triage = (v, okFn, failFn) => (v === null || v === undefined || Number.isNaN(v) ? "na" : okFn(v) ? "ok" : failFn(v) ? "fail" : "warn");
@@ -50,7 +51,7 @@ export function criterion1(p) {
       it.note = proven.length >= 3 ? `медиана ${proven.length} листингов с ≥ ${t.provenReviews} отзывов` : "мало проверенных листингов — медиана по всем";
       it.allMedian = median(xray.asins.map((a) => a.price));
     } else if (poe?.nicheSummary?.avgPrice !== null && poe?.nicheSummary?.avgPrice !== undefined) {
-      it.value = poe.nicheSummary.avgPrice; it.source = "poe"; it.note = "средняя цена ниши (POE)";
+      it.value = poe.nicheSummary.avgPrice; it.source = "poe"; it.note = isV2(poe) ? "средняя цена ниши за последний месяц (Amazon)" : "средняя цена ниши (POE)";
       const proven = (poe.asinMetrics || []).filter((a) => a.price !== null && (a.reviews ?? 0) >= t.provenReviews);
       if (proven.length >= 3) { it.provenMedian = median(proven.map((a) => a.price)); it.note += `; медиана проверенных $${it.provenMedian.toFixed(2)}`; }
     }
@@ -60,7 +61,7 @@ export function criterion1(p) {
   {
     const it = item({ unit: "/мес", threshold: `≥ ${t.adjSv.toLocaleString("ru-RU")}/мес` });
     if (tr?.source === "cerebro" && tr.adjSv !== null) { it.value = tr.adjSv; it.source = "cerebro"; it.note = `SV core ${tr.svCore} + 0.4 × Σ кластера (${tr.clusterCount} ключей)`; }
-    else if (tr?.source === "poe" && tr.adjSv !== null) { it.value = tr.adjSv; it.source = "proxy"; it.note = "ПРОКСИ POE: searchVolumeT360/12 по запросам ниши — сверить по Cerebro"; }
+    else if (tr?.source === "poe" && tr.adjSv !== null) { it.value = tr.adjSv; it.source = "proxy"; it.note = monthlySvNote(poe); }
     items["1c"] = finalize(it, mo["1c"], (v) => v >= t.adjSv, (v) => v < t.adjSv * 0.5);
   }
   // 1d — Отзывы по нише
@@ -133,12 +134,16 @@ export function criterion1(p) {
   // 1h — Успешность запусков + рост SV
   {
     const it = item({ unit: "%", threshold: `успешных запусков ≥ ${Math.round(t.launchOk * 100)} % OK · < ${Math.round(t.launchFail * 100)} % НЕ OK`, pct: true });
-    const lp = poe?.launchPotential;
-    const launched = lp?.newProductsLaunchedT360?.current, ok = lp?.successfulLaunchesT360?.current;
+    const launched = readyStat(poe, "newProducts")?.current, ok = readyStat(poe, "successfulLaunches")?.current;
     if (typeof launched === "number" && launched > 0 && typeof ok === "number") {
       it.value = ok / launched; it.source = "poe";
-      const g = poe.nicheSummary?.searchVolumeGrowthT360;
+      const g = annualSvGrowth(poe);
       it.note = `${ok} успешных из ${launched} запусков за 360 дн.` + (typeof g === "number" ? `; рост SV за год ${(g * 100).toFixed(0)} %` : "");
+    } else if (isV2(poe)) {
+      // spec 032: новый формат Amazon сообщает число новых товаров за месяц, но не число УСПЕШНЫХ запусков.
+      // Доли успешных посчитать не из чего — это «нет данных», а не «успешных ноль».
+      const g = annualSvGrowth(poe);
+      it.note = "новый формат Amazon не сообщает число успешных запусков — нет данных" + (typeof g === "number" ? `; рост поиска за год ${(g * 100).toFixed(0)} % (двенадцать месяцев против предыдущих двенадцати)` : "");
     } else if (poe) it.note = "запусков за 360 дн. нет — нет данных";
     items["1h"] = finalize(it, mo["1h"], (v) => v >= t.launchOk, (v) => v < t.launchFail);
   }

@@ -2,6 +2,7 @@
 // число игроков, contamination-кандидаты, Amazon как продавец.
 import { sum, mean, median, safeDiv } from "./num.js";
 import { isAmazonSeller, amazonBy } from "./amazon.js";
+import { shareLong, readyStat } from "./poe-view.js";
 
 /** Группировка Xray по бренду (без исключённых брендов). */
 export function brandShares(asins, excludedBrands = []) {
@@ -34,7 +35,7 @@ export function poeBrandClickShares(asinMetrics, excludedBrands = []) {
   for (const a of asinMetrics) {
     if (ex.has(a.brand.toLowerCase())) continue;
     const b = map.get(a.brand) || { brand: a.brand, share: 0, asins: 0, reviewsMax: 0 };
-    b.share += a.clickShareT360 ?? 0; b.asins++; b.reviewsMax = Math.max(b.reviewsMax, a.reviews ?? 0);
+    b.share += shareLong(a) ?? 0; b.asins++; b.reviewsMax = Math.max(b.reviewsMax, a.reviews ?? 0);
     map.set(a.brand, b);
   }
   return [...map.values()].sort((x, y) => y.share - x.share);
@@ -205,11 +206,12 @@ export function competition(p) {
     out.brands = pb.map((b) => ({ brand: b.brand, revenue: null, share: b.share, sales: null, asins: b.asins, reviewsMax: b.reviewsMax, reviewsSum: null, rating: null, priceMedian: null,
       reviewsShare: null, lethargy: null, lethargyLabel: null })); // летаргия требует выручки по брендам, которой в POE нет
     out.topBrand = pb[0].brand; out.topBrandShare = pb[0].share;
-    out.top5Share = poe.launchPotential?.top5BrandsClickShareT360?.current ?? sum(pb.slice(0, 5).map((b) => b.share));
+    // Готовые доли есть только у прежнего формата Amazon; у нового (spec 032) работает запасная ветка — счёт по товарам.
+    out.top5Share = readyStat(poe, "top5Brands")?.current ?? sum(pb.slice(0, 5).map((b) => b.share));
     out.top10Share = sum(pb.slice(0, 10).map((b) => b.share));
-    out.top20Share = poe.launchPotential?.top20BrandsClickShareT360?.current ?? sum(pb.slice(0, 20).map((b) => b.share));
+    out.top20Share = readyStat(poe, "top20Brands")?.current ?? sum(pb.slice(0, 20).map((b) => b.share));
     const revs = poe.asinMetrics.map((a) => a.reviews);
-    out.reviewBarrier = { leaderReviews: pb[0].reviewsMax, avg: poe.launchPotential?.avgReviewCount?.current ?? mean(revs), median: median(revs), tier: reviewTier(pb[0].reviewsMax, th.reviewsMoat) };
+    out.reviewBarrier = { leaderReviews: pb[0].reviewsMax, avg: readyStat(poe, "avgReviewCount")?.current ?? mean(revs), median: median(revs), tier: reviewTier(pb[0].reviewsMax, th.reviewsMoat) };
     out.playersOver100 = pb.filter((b) => b.reviewsMax >= 100).length;
     out.brandsOver10pct = pb.filter((b) => b.share > th.challenger.playerShareMin).length;
   }
@@ -222,7 +224,7 @@ export function competition(p) {
 export function priceSegments(p) {
   const items = p.xray?.asins?.length
     ? p.xray.asins.filter((a) => a.price !== null).map((a) => ({ price: a.price, weight: a.asinRevenue ?? 0 }))
-    : (p.poe?.asinMetrics || []).filter((a) => a.price !== null).map((a) => ({ price: a.price, weight: a.clickShareT360 ?? 0 }));
+    : (p.poe?.asinMetrics || []).filter((a) => a.price !== null).map((a) => ({ price: a.price, weight: shareLong(a) ?? 0 }));
   if (items.length < 3) return null;
   const prices = items.map((i) => i.price).sort((a, b) => a - b);
   const q1 = prices[Math.floor(prices.length / 3)], q2 = prices[Math.floor((2 * prices.length) / 3)];

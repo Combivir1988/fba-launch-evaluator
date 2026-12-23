@@ -3,6 +3,7 @@
 //  • POE — конверсия клика НИШИ: покупки по запросам ÷ клики по товарам ниши. Доступна для любой ниши, в том числе новой.
 //  • SQP (Brand Analytics) — покупки ÷ клики по запросам, по всему рынку запроса и по ASIN продавца. Есть только у бренда, который уже продаёт.
 // «Purchase rate %» из SQP и «конверсия поиска» из POE — это покупки на объём ПОИСКА (в разы ниже), в рекламную математику они не годятся.
+import { clicksTermPeriod, termSv, termConv, termShare } from "./poe-view.js";
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 export const CVR_HINT_MIN_CLICKS = { market: 200, mine: 50, poe: 1000 }; // меньше — выборка мала, подсказка помечается как ненадёжная
@@ -20,12 +21,15 @@ function aggregate(rows, clicksKey, purchasesKey) {
  */
 export function poeClickConversion(poe) {
   const asins = poe?.asinMetrics || [], terms = poe?.searchTermMetrics || [];
-  const nicheClicks = asins.reduce((s, a) => s + (isNum(a.clickCountT360) ? a.clickCountT360 : 0), 0);
+  // Клики товаров берутся за ТОТ ЖЕ период, что объём и доля запросов (год у прежнего формата Amazon,
+  // 30 дней у нового — spec 032): отношение считается внутри одного периода, иначе оно ничего не значит.
+  const nicheClicks = asins.reduce((s, a) => { const c = clicksTermPeriod(a); return s + (isNum(c) ? c : 0); }, 0);
   if (!(nicheClicks > 0) || !terms.length) return null;
   let purchases = 0, clicks = 0, searches = 0, used = 0, shareSum = 0;
   for (const t of terms) {
-    if (!isNum(t.svT360) || !isNum(t.convT360) || !isNum(t.clickShareT360)) continue; // подставных значений вместо пустых полей не берём
-    purchases += t.svT360 * t.convT360; clicks += t.clickShareT360 * nicheClicks; searches += t.svT360; shareSum += t.clickShareT360; used++;
+    const sv = termSv(t), cv = termConv(t), sh = termShare(t);
+    if (!isNum(sv) || !isNum(cv) || !isNum(sh)) continue; // подставных значений вместо пустых полей не берём
+    purchases += sv * cv; clicks += sh * nicheClicks; searches += sv; shareSum += sh; used++;
   }
   if (!used || !(clicks > 0) || !(searches > 0)) return null;
   const cvr = purchases / clicks, searchConv = purchases / searches;

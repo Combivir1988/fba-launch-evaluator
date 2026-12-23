@@ -5,6 +5,7 @@
 // только из отчёта ниши, где у каждого показателя есть значения «сейчас», «квартал назад» и «год назад».
 // Поэтому без такого отчёта вывод не делается вовсе: лучше молчать, чем выдумать направление.
 
+import { annualSvGrowth, trendStat } from "./poe-view.js";
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Насколько изменение считать значимым, а не шумом измерения. */
@@ -21,9 +22,10 @@ export function marketStructure(p, th) {
   const out = { verdict: null, text: null, note: null, demandDirection: null, concentrationDirection: null, concentrationLevel: level };
 
   const poe = p?.poe;
-  const sv = num(poe?.nicheSummary?.searchVolumeGrowthT360);
-  const lp = poe?.launchPotential;
-  const top5 = lp?.top5BrandsClickShareT360;
+  // Через слой доступа (spec 032): у прежнего формата Amazon это готовые значения из отчёта ниши,
+  // у нового — выведенные из месячных точек (последняя точка и точка ровно на год раньше).
+  const sv = num(annualSvGrowth(poe));
+  const top5 = trendStat(poe, "top5Brands");
   const now = num(top5?.current), yearAgo = num(top5?.yoy);
 
   // Запасной источник направления. Когда в анализе НЕСКОЛЬКО ниш POE, доли кликов пересчитываются
@@ -31,7 +33,7 @@ export function marketStructure(p, th) {
   // берутся от разных знаменателей и не складываются. Но число брендов складывается честно, и его
   // история остаётся. Меньше брендов при растущем спросе — те же игроки забирают прирост себе.
   // Это ДРУГАЯ мера, поэтому она помечается как замена и называется своими числами.
-  const brands = lp?.brandCountT360 || lp?.brandCount;
+  const brands = trendStat(poe, "brandCount");
   const bNow = num(brands?.current), bYear = num(brands?.yoy);
   const merged = top5?.recomputed === true;
 
