@@ -173,6 +173,15 @@ export function missingParts(poe) {
 /** Сводка о файле ниши для результата расчёта: формат, периоды, части. Ничего не решает — подписывает. */
 export function poeInfoOf(poe) {
   if (!poe) return null;
-  return { format: formatOf(poe), periods: periodsOf(poe), parts: isV2(poe) ? { ...(poe.parts || {}) } : null, missing: missingParts(poe),
+  const info = { format: formatOf(poe), periods: periodsOf(poe), parts: isV2(poe) ? { ...(poe.parts || {}) } : null, missing: missingParts(poe),
     monthlyFactor: isV2(poe) ? poe.nicheSummary?.monthlyFactor ?? null : null };
+  if (isV2(poe)) {
+    // Показатели «сейчас / квартал назад / год назад», выведенные из месячных точек, и годовые числа —
+    // чтобы экран, публичная ссылка и скачанный HTML показывали их с пометкой, не зная устройства файла.
+    info.stats = {};
+    for (const k of ["productCount", "brandCount", "sellerCount", "avgReviewCount", "avgRating", "top5Brands", "top5Products", "top20Products", "avgPrice"]) { const s = trendStat(poe, k); if (s) info.stats[k] = { current: s.current, qoq: s.qoq, yoy: s.yoy }; }
+    info.annualSv = annualSv(poe); info.annualSvGrowth = annualSvGrowth(poe); info.svT30 = poe.nicheSummary?.searchVolumeT30 ?? null;
+    info.trendPoints = (poe.trends || []).length; info.merged = Boolean(poe.merged);
+  }
+  return info;
 }

@@ -539,13 +539,15 @@ function setPoeParts(parts, metas) {
   if (!parts.length) { delete g.poe; delete g.poeParts; S.a.sources.poe = null; }
   else { const poe = mergePoe(parts); g.poe = poe; if (parts.length > 1) g.poeParts = parts; else delete g.poeParts;
     const byKey = new Map(metas.map((m) => [m.key, m])); const w = new Map((poe.merged?.niches || []).map((n) => [n.key, n.weight]));
-    const list = parts.map((p) => { const key = poePartKey(p), m = byKey.get(key) || {}; return { key, fileName: m.fileName || "", nicheTitle: p.meta?.nicheTitle || "", nicheId: p.meta?.nicheId || null, rows: p.asinMetrics.length, capturedAt: p.meta?.capturedAt || null, loadedAt: m.loadedAt || null, weight: w.get(key) ?? 1 }; });
+    const list = parts.map((p) => { const key = poePartKey(p), m = byKey.get(key) || {}; return { key, fileName: m.fileName || "", nicheTitle: p.meta?.nicheTitle || "", nicheId: p.meta?.nicheId || null, format: p.format === 2 ? 2 : 1, missing: Object.entries(p.parts || {}).filter(([, s]) => s === "missing").map(([k]) => k), rows: p.asinMetrics.length, capturedAt: p.meta?.capturedAt || null, loadedAt: m.loadedAt || null, weight: w.get(key) ?? 1 }; });
     S.a.sources.poe = parts.length > 1 ? { fileName: `${parts.length} ниш(и) POE`, rows: poe.asinMetrics.length, nicheTitle: poe.meta.nicheTitle, capturedAt: poe.meta.capturedAt, parts: list } : { ...list[0], parts: undefined }; }
   S.aggDirty = true;
 }
 const poeMetas = () => (S.a.sources.poe?.parts?.length ? S.a.sources.poe.parts : S.a.sources.poe ? [{ ...S.a.sources.poe, key: poePartKey(S.a.aggregates.poe) }] : []);
 function addPoePart(data, meta) {
-  const before = poeParts(), metas = poeMetas(); const { parts, action } = upsertPoePart(before, data); const key = poePartKey(data);
+  const before = poeParts(), metas = poeMetas(); const res = upsertPoePart(before, data); const { parts, action } = res; const key = poePartKey(data);
+  // spec 032: файл ниши другого формата Amazon в анализ не добавляется — периоды несопоставимы. Отказ приходит из ядра.
+  if (action === "rejected") throw new Error(res.message);
   setPoeParts(parts, [...metas.filter((m) => m.key !== key), { ...meta, key }]);
   const title = data.meta.nicheTitle || meta.fileName;
   return action === "updated" ? `POE: ниша «${title}» обновлена (${data.asinMetrics.length} ASIN)` : parts.length > 1 ? `POE: добавлена ниша «${title}» — объединено ниш: ${parts.length}, товаров без дублей: ${S.a.aggregates.poe.asinMetrics.length}` : `POE: ${data.asinMetrics.length} ASIN из ${meta.fileName}`;
@@ -556,8 +558,11 @@ function removeSource(kind) { if (kind === "poe") delete S.a.aggregates.poeParts
 function renderFileList() {
   const el = $("#filelist"); const labels = { xray: "Xray", cerebro: "Cerebro", poe: "POE", sqp: "SQP" };
   const pc = (v) => Math.round(v * 100) + " %";
-  const poeCards = (v) => v.parts.map((p) => `<div class="filecard"><span class="tag">POE</span><span class="muted">${esc(p.nicheTitle || p.fileName)} · ${p.rows} ASIN · ${pc(p.weight)} рынка${p.fileName ? ` · <small>${esc(p.fileName)}</small>` : ""}</span><button class="x" data-rm-poe="${esc(p.key)}" title="Убрать эту нишу из объединения">✕</button></div>`).join("") + `<div class="muted" style="font-size:.8rem;margin:-.1rem 0 .3rem">Ниши объединены в один рынок: ${v.rows} товаров без дублей. Ещё один POE-файл добавит нишу, файл той же ниши — обновит её.</div>`;
-  el.innerHTML = Object.entries(S.a.sources || {}).filter(([, v]) => v).map(([k, v]) => k === "poe" && v.parts?.length > 1 ? poeCards(v) : `<div class="filecard"><span class="tag">${labels[k]}</span><span class="muted">${esc(v.fileName || "")} · ${v.rows ?? ""} ${k === "xray" ? "ASIN" : k === "cerebro" ? "ключей" : k === "poe" ? "ASIN" : "строк"}${v.duplicatesDropped ? ` · <b title="одинаковые ASIN учтены один раз">дублей удалено: ${v.duplicatesDropped}</b>` : ""}${v.nicheTitle ? " · " + esc(v.nicheTitle) : ""}</span><button class="x" data-rm="${k}" title="Убрать">✕</button></div>`).join("") || '<div class="muted" style="font-size:.85rem">Ничего не загружено</div>';
+  const PART_RU = { products: "товаров", metrics: "метрик и запросов", trends: "трендов", reviews: "отзывов" };
+  // spec 032: формат файла ниши и недостающие части видны прямо в списке файлов.
+  const fmtNote = (p) => (p.format === 2 ? " · новый формат Amazon" : "") + (p.missing?.length ? ` · <b class="warn-text" title="Расширение эту часть не собрало — соберите нишу ещё раз">в файле нет: ${esc(p.missing.map((k) => PART_RU[k] || k).join(", "))}</b>` : "");
+  const poeCards = (v) => v.parts.map((p) => `<div class="filecard"><span class="tag">POE</span><span class="muted">${esc(p.nicheTitle || p.fileName)} · ${p.rows} ASIN · ${pc(p.weight)} рынка${fmtNote(p)}${p.fileName ? ` · <small>${esc(p.fileName)}</small>` : ""}</span><button class="x" data-rm-poe="${esc(p.key)}" title="Убрать эту нишу из объединения">✕</button></div>`).join("") + `<div class="muted" style="font-size:.8rem;margin:-.1rem 0 .3rem">Ниши объединены в один рынок: ${v.rows} товаров без дублей. Ещё один POE-файл добавит нишу, файл той же ниши — обновит её.</div>`;
+  el.innerHTML = Object.entries(S.a.sources || {}).filter(([, v]) => v).map(([k, v]) => k === "poe" && v.parts?.length > 1 ? poeCards(v) : `<div class="filecard"><span class="tag">${labels[k]}</span><span class="muted">${esc(v.fileName || "")} · ${v.rows ?? ""} ${k === "xray" ? "ASIN" : k === "cerebro" ? "ключей" : k === "poe" ? "ASIN" : "строк"}${v.duplicatesDropped ? ` · <b title="одинаковые ASIN учтены один раз">дублей удалено: ${v.duplicatesDropped}</b>` : ""}${v.nicheTitle ? " · " + esc(v.nicheTitle) : ""}${k === "poe" ? fmtNote(v) : ""}</span><button class="x" data-rm="${k}" title="Убрать">✕</button></div>`).join("") || '<div class="muted" style="font-size:.85rem">Ничего не загружено</div>';
   $$("[data-rm]", el).forEach((b) => b.addEventListener("click", () => removeSource(b.dataset.rm)));
   $$("[data-rm-poe]", el).forEach((b) => b.addEventListener("click", () => removePoePart(b.dataset.rmPoe)));
 }
@@ -1524,6 +1529,8 @@ const THR_LABELS = {
   "lethargy.efficientMax": ["Летаргия — «эффективен» ниже индекса", "индекс"],
   "criterion1.seasonDownOk": ["1g — доля года ниже обычного спроса, OK если меньше", "доля"], "criterion1.seasonDownFail": ["1g — НЕ OK если больше", "доля"],
   "criterion1.seasonLowOf": ["Неделя считается слабой ниже этой доли обычного спроса", "доля"], "criterion1.seasonMinRun": ["Просадка — не короче", "нед. подряд"],
+  // spec 032: сезонность на МЕСЯЧНОМ ряду (новый формат Amazon) — пороги в месяцах, не в долях.
+  "criterion1.seasonMonthlyPoints": ["1g по месяцам — сколько последних месяцев смотреть", "мес."], "criterion1.seasonMonthlyOkMax": ["1g по месяцам — OK, если слабых месяцев не больше", "мес."], "criterion1.seasonMonthlyFailMin": ["1g по месяцам — НЕ OK, если слабых месяцев столько и больше", "мес."],
   "criterion1.launchOk": ["1h — успешность запусков OK от", "доля"], "criterion1.launchFail": ["1h — НЕ OK если меньше", "доля"],
   "criterion1.provenReviews": ["«Проверенный» конкурент — отзывов от", "шт (для медианы цены)"], "criterion1.minTrendWeeks": ["Минимум недель POE для сезонности", "нед."],
   "economics.resalableShare": ["Возвраты — доля товара, годного к перепродаже", "доля"],

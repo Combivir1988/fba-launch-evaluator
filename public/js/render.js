@@ -160,18 +160,28 @@
     const c = R.criterion1.items, poe = A.aggregates?.poe, comp = R.competition, tr = R.traffic, sc = R.scorecard;
     const lp = poe?.launchPotential || {};
     const t = (k, v, s, cls = "") => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ""}</div></div>`;
-    return `<h2>Обзор</h2><div class="tiles">
+    // spec 032: у нового формата Amazon (Purchase Intent) периоды другие, и подпись берётся из данных, а не из константы.
+    const pi = R.poeInfo, v2 = pi?.format === 2, st = pi?.stats || {};
+    const svTile = !poe ? "" : v2
+      ? t("SV ниши за год", isNum(pi.annualSv) ? fmtN(Math.round(pi.annualSv)) : "нет данных", isNum(pi.annualSv) ? "сумма 12 месяцев" + (isNum(pi.annualSvGrowth) ? " · рост за год " + fmtPct(pi.annualSvGrowth) : "") + (isNum(pi.svT30) ? " · за 30 дн. " + fmtN(pi.svT30) : "") : `месячных точек ${fmtN(pi.trendPoints)}, для года нужно 12 подряд`, isNum(pi.annualSv) ? "" : "na")
+      : t("SV ниши T360", fmtN(poe.nicheSummary.searchVolumeT360), "рост за год " + fmtPct(poe.nicheSummary.searchVolumeGrowthT360), "");
+    const countTile = !poe ? "" : v2
+      ? t("Товары / бренды", `${fmtN(st.productCount?.current)} / ${fmtN(st.brandCount?.current)}`, `продавцов ${fmtN(st.sellerCount?.current)} · последний месяц`, "")
+      : t("Товары / бренды", `${fmtN(lp.productCount?.current)} / ${fmtN(lp.brandCount?.current)}`, `продавцов ${fmtN(lp.sellingPartnerCount?.current)}`, "");
+    const missingBlock = pi?.missing?.length ? `<div class="notice warn" style="margin:.2rem 0 .7rem"><b>Файл ниши неполный: в нём нет ${esc(pi.missing.map((k) => ({ products: "списка товаров", metrics: "метрик ниши и поисковых запросов", trends: "трендов по месяцам", reviews: "тем отзывов" }[k] || k)).join(", "))}.</b> Расширение эту часть не собрало. Соберите нишу ещё раз (при пакетном сборе расширение само открывает вкладку товаров) и загрузите файл заново. Разделы, которым нужна эта часть, пусты по этой причине, а не потому, что в нише ничего нет.</div>` : "";
+    return `<h2>Обзор</h2>${missingBlock}<div class="tiles">
       ${t("Выручка ниши", fmtK(c["1a"].value) + "/мес", (SRC_LABEL[c["1a"].source] || "нет данных") + (bandOf(R) ? ` · в диапазоне ${isNum(c["1a"].bandValue) ? fmtK(c["1a"].bandValue) + " (" + fmtPct(c["1a"].bandShare) + ")" : fmtPct(c["1a"].bandShare) + " кликов"}` : ""), c["1a"].status)}
       ${t("Средняя цена" + bandChip(R, "band"), fmtMoney(c["1b"].value, 2), c["1b"].source === "xray" ? "медиана проверенных" : SRC_LABEL[c["1b"].source] || "", c["1b"].status)}
       ${t("Adj. SV" + bandChip(R, "whole"), fmtN(c["1c"].value) + "/мес", SRC_LABEL[c["1c"].source] || "", c["1c"].status)}
       ${t("Отзывы (ср. / мед.)" + bandChip(R, "band"), `${fmtN(c["1d"].value)} / ${fmtN(c["1d"].median)}`, (c["1d"].source === "poe" ? "POE: только с текстом · " : "") + (c["1d"].decidedBy === "median" ? "статус по медиане · " : "") + "барьер: " + BARRIER_WORD(R), c["1d"].status)}
       ${t("Top brand" + bandChip(R, "band"), fmtPct(c["1e"].value), esc(comp.topBrand || ""), c["1e"].status)}
       ${t("Концентрация" + bandChip(R, "band"), isNum(c["1f"].value) ? fmtN(Math.round(c["1f"].value)) : "—", isNum(c["1f"].value) ? `топ-5 листингов ${fmtPct(comp.top5ListingShare)} · листингов в выборке ${fmtN(comp.listingCount)}` : "нет данных Xray", c["1f"].status)}
-      ${poe ? t("SV ниши T360", fmtN(poe.nicheSummary.searchVolumeT360), "рост за год " + fmtPct(poe.nicheSummary.searchVolumeGrowthT360), "") : ""}
-      ${poe ? t("Товары / бренды", `${fmtN(lp.productCount?.current)} / ${fmtN(lp.brandCount?.current)}`, `продавцов ${fmtN(lp.sellingPartnerCount?.current)}`, "") : ""}
-      ${tr.poeConcentration ? t("Спонсорских", fmtPct(tr.poeConcentration.sponsoredPct), tr.poeConcentration.flags.adWar ? "рекламная война" : "доля товаров с PPC", tr.poeConcentration.flags.adWar ? "warn" : "") : ""}
+      ${svTile}
+      ${countTile}
+      ${tr.poeConcentration && !(v2 && !isNum(tr.poeConcentration.sponsoredPct)) ? t("Спонсорских", fmtPct(tr.poeConcentration.sponsoredPct), tr.poeConcentration.flags.adWar ? "рекламная война" : "доля товаров с PPC", tr.poeConcentration.flags.adWar ? "warn" : "") : ""}
       ${tr.poeConcentration ? t("Конверсия поиска", fmtPct(tr.poeConcentration.searchConv, 1), tr.poeConcentration.flags.unmetDemand ? "< 1 % — спрос не удовлетворён" : "взвешенная по SV", tr.poeConcentration.flags.unmetDemand ? "warn" : "") : ""}
       ${tr.poeConcentration && isNum(tr.poeConcentration.returnRate) ? t("Возвраты", fmtPct(tr.poeConcentration.returnRate, 1), "returnRateT360", "") : ""}
+      ${v2 ? t("Возвраты", "нет данных", "новый формат Amazon долю возвратов не сообщает — введите её в панели", "na") : ""}
       ${t("Критерий 1", `${R.criterion1.okCount}/8`, R.criterion1.redItems.length ? "красные: " + R.criterion1.redItems.join(", ") : R.criterion1.pass ? "пройден" : "ниже порога", R.criterion1.pass ? "ok" : "fail")}
       ${t("Scorecard", isNum(sc.total) ? Math.round(sc.total) + " %" : "—", sc.band ? ({ go_priority: "Go priority", go: "Go", rework: "Доработка", no_go: "No-Go" }[sc.band]) + (sc.weakest ? " · слабая ось: " + axisName(sc.weakest) : "") : "", sc.band === "no_go" ? "fail" : sc.band === "rework" ? "warn" : sc.band ? "ok" : "na")}
     </div>`;
@@ -364,7 +374,7 @@
       : az.level === "unknown" ? "Отмечено вручную в чеклисте — конкретных листингов в Xray нет, проверьте выдачу сами."
       : `Amazon продаёт чужие бренды (вендоры). Решает доля рынка: до ${pct(az.watchAt)} — обычный конкурент, ${pct(az.watchAt)}–${pct(az.blockAt)} — смотреть внимательно, выше ${pct(az.blockAt)} — No-Go.`;
     const trend = (t) => (!t ? '<span class="muted">тренд не посчитан — нужен POE</span>'
-      : `${t.dir === "up" ? "растёт" : t.dir === "down" ? "сжимается" : "держится"} · клики ${pct(t.t360)} за год → ${pct(t.t90)} за 90 дней`);
+      : `${t.dir === "up" ? "растёт" : t.dir === "down" ? "сжимается" : "держится"} · клики ${pct(t.t360 ?? t.t180)} ${t.period === "T180" ? "за 180 дней" : "за год"} → ${pct(t.t90)} за 90 дней`);
     const vendorRows = az.vendors.map((v) => `<tr><td>${esc(v.brand)}</td><td class="num">${pct(v.share)}</td><td class="num">${fmtN(v.listings)}</td><td class="num">${fmtK(v.revenue)}</td><td>${trend(v.trend)}</td></tr>`).join("");
     const vendorTable = az.vendors.length ? `<div class="tablewrap" style="margin-top:.4rem"><table class="amztable"><thead><tr><th>Бренд, который продаёт Amazon</th><th class="num">Доля ниши</th><th class="num">Листингов</th><th class="num">Выручка</th><th>Тренд</th></tr></thead><tbody>${vendorRows}</tbody></table></div>` : "";
     const listRows = az.listings.map((l) => `<tr><td><a href="${esc(l.url || "https://www.amazon.com/dp/" + l.asin)}" target="_blank" rel="noopener">${esc(l.asin)}</a>${l.title ? `<br><small class="muted">${esc(String(l.title).slice(0, 80))}</small>` : ""}</td><td>${esc(l.brand || "—")}</td><td class="num">${fmtMoney(l.price, 2)}</td><td class="num">${fmtK(l.revenue)}</td><td class="num">${pct(l.share)}</td><td class="num">${fmtN(l.reviews)}</td><td>${l.by === "seller" ? "продавец" : "отгрузка"}</td></tr>`).join("");
@@ -387,7 +397,7 @@
         top.map((a, i) => `<tr class="${my.has(a.asin) || (myBrand && a.brand.toLowerCase() === myBrand) ? "mine" : ""} ${i === 0 ? "leader" : ""}"><td>${i + 1}</td><td>${esc(a.brand)}</td><td><a href="${esc(a.url)}" target="_blank" rel="noopener">${a.asin}</a><br><small class="muted">${esc(a.title.slice(0, 70))}</small></td><td class="num">${fmtMoney(a.price, 2)}</td><td class="num">${fmtN(a.asinSales)}</td><td class="num">${fmtK(a.asinRevenue)}</td><td class="num">${fmtN(a.reviews)}</td><td class="num">${isNum(a.rating) ? a.rating.toFixed(1) : "—"}</td><td>${esc(a.creationDate || "—")}</td></tr>`).join("") + "</tbody>";
     } else if (poe?.length) {
       rows = `<thead><tr><th>#</th><th>Бренд</th><th>ASIN / товар</th><th class="num">Цена</th><th class="num">Click share</th><th class="num" title="POE считает только отзывы с текстом — в Xray (все оценки) число больше">Отзывы с текстом</th><th class="num">★</th><th title="В POE это может быть дата всей вариации, а не конкретного ASIN">Запуск (вариации)</th></tr></thead><tbody>` +
-        poe.filter((a) => inBandR(a.price, bandOf(R))).slice(0, 20).map((a, i) => `<tr class="${my.has(a.asin) || (myBrand && a.brand.toLowerCase() === myBrand) ? "mine" : ""} ${i === 0 ? "leader" : ""}"><td>${i + 1}</td><td>${esc(a.brand)}</td><td><a href="https://www.amazon.com/dp/${a.asin}" target="_blank" rel="noopener">${a.asin}</a><br><small class="muted">${esc(a.title.slice(0, 70))}</small></td><td class="num">${fmtMoney(a.price, 2)}</td><td class="num">${fmtPct(a.clickShareT360, 1)}</td><td class="num">${fmtN(a.reviews)}</td><td class="num">${isNum(a.rating) ? a.rating.toFixed(1) : "—"}</td><td>${esc(a.launchDate || "—")}</td></tr>`).join("") + "</tbody>";
+        poe.filter((a) => inBandR(a.price, bandOf(R))).slice(0, 20).map((a, i) => `<tr class="${my.has(a.asin) || (myBrand && a.brand.toLowerCase() === myBrand) ? "mine" : ""} ${i === 0 ? "leader" : ""}"><td>${i + 1}</td><td>${esc(a.brand)}</td><td><a href="https://www.amazon.com/dp/${a.asin}" target="_blank" rel="noopener">${a.asin}</a><br><small class="muted">${esc(a.title.slice(0, 70))}</small></td><td class="num">${fmtMoney(a.price, 2)}</td><td class="num">${fmtPct(a.clickShareT360 ?? a.clickShareT180, 1)}</td><td class="num">${fmtN(a.reviews)}</td><td class="num">${isNum(a.rating) ? a.rating.toFixed(1) : "—"}</td><td>${esc(a.launchDate || "—")}</td></tr>`).join("") + "</tbody>";
     }
     const rb = comp.reviewBarrier;
     const cont = comp.contaminationCandidates?.length ? `<div class="notice" style="margin-top:.6rem">Возможная cross-category contamination (бренды из Xray, которых нет в POE): ${comp.contaminationCandidates.slice(0, 8).map((c) => `<b>${esc(c.brand)}</b> (${fmtPct(c.share)})`).join(", ")} — проверьте и исключите в панели «Исключить бренды».</div>` : "";
@@ -479,7 +489,7 @@
       <div class="tile ${hot("avg")}"><div class="k">Обычная средняя / медиана</div><div class="v">${fmtMoney(cp.simpleAvg, 2)}</div><div class="s">медиана ${fmtMoney(cp.median, 2)} · средняя ${gap(cp.avgGap)} к цене по кликам</div></div>
       ${isNum(cp.reference) ? `<div class="tile ${hot("reference")}"><div class="k">Медиана проверенных (1b)</div><div class="v">${fmtMoney(cp.reference, 2)}</div><div class="s">${gap(cp.referenceGap)} к цене по кликам</div></div>` : ""}
       ${isNum(cp.myPrice) ? `<div class="tile ${hot("myPrice")}"><div class="k">Ваша цена</div><div class="v">${fmtMoney(cp.myPrice, 2)}</div><div class="s">${gap(cp.myPriceGap)} к цене по кликам</div></div>` : ""}
-    </div>${warn.length ? `<div class="notice" style="margin-bottom:.7rem">${esc(warn.join("; "))}.</div>` : ""}<p class="muted" style="font-size:.8rem;margin-top:-.3rem">Цены POE — средние за 360 дней, а не сегодняшние. Порог расхождения ${fmtPct(cp.gapLimit)}.</p>`;
+    </div>${warn.length ? `<div class="notice" style="margin-bottom:.7rem">${esc(warn.join("; "))}.</div>` : ""}<p class="muted" style="font-size:.8rem;margin-top:-.3rem">Цены POE — средние за ${R.poeInfo?.format === 2 ? "180" : "360"} дней, а не сегодняшние. Порог расхождения ${fmtPct(cp.gapLimit)}.</p>`;
   }
   /** spec 024: деньги по коридорам цен. Отвечает на вопрос, на который сегменты Entry/Mid/Premium не отвечают:
    *  те нарезаны по третям КОЛИЧЕСТВА товаров и по построению содержат примерно по трети листингов каждый. */
@@ -592,6 +602,21 @@
     // Одна величина решает, две объясняют (приём spec 019). Период не выдумывается, когда просадок нет.
     const e = g.extra;
     const t = (k, v, s2) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s2 || ""}</div></div>`;
+    // spec 032: у нового формата Amazon ряд МЕСЯЧНЫЙ — длительность называется в месяцах, точка графика — месяц.
+    const monthly = R.poeInfo?.periods?.trendStep === "month";
+    if (monthly) {
+      const mt = !e ? "" : `<div class="tiles" style="margin-bottom:.7rem">
+        ${t("Слабых месяцев из 12", fmtN(e.downMonths), `ниже ${fmtPct(e.lowOf)} обычного спроса${e.dips > 1 ? ` · просадок ${fmtN(e.dips)}` : ""}`)}
+        ${t("Средняя глубина просадок", e.dips ? "−" + fmtPct(e.depth) : "—", e.dips ? `обычный уровень ${fmtN(Math.round(e.normal))} запросов в месяц` : "просадок нет")}
+        ${t("Период просадки", e.monthsLabel ? esc(e.monthsLabel) : "—", e.dips ? `самая длинная ${fmtN(e.longest)} мес.` : "просадок нет")}
+      </div>`;
+      return `<h2>Сезонность и тренд (Amazon, ${tr.length} мес., по месяцам)${bandChip(R, "whole")} <span class="chip ${g.status}">${e ? `слабых месяцев ${fmtN(e.downMonths)} из 12` : "нет данных"}</span></h2>
+      ${mt}
+      <div class="charts2"><div><h4>Поисковый объём, мес.</h4><div class="chartbox short"><canvas id="ch-sv"></canvas></div></div>
+      <div><h4>Топ-5 брендов, click share</h4><div class="chartbox short"><canvas id="ch-top5"></canvas></div></div>
+      <div><h4>Средняя цена, $</h4><div class="chartbox short"><canvas id="ch-pr"></canvas></div></div></div>
+      <p class="muted" style="font-size:.8rem">${esc(g.note || "")}. Новый формат Amazon даёт тренды по месяцам: сезонность судится по двенадцати последним месяцам и грубее недельной.</p>`;
+    }
     const seasonTiles = !e ? "" : `<div class="tiles" style="margin-bottom:.7rem">
         ${t("Доля года ниже обычного спроса", fmtPct(e.downShare), `${fmtN(e.downWeeks)} нед. из ${fmtN(e.weeks)}${e.dips > 1 ? ` · просадок ${fmtN(e.dips)}` : ""}`)}
         ${t("Средняя глубина просадок", e.dips ? "−" + fmtPct(e.depth) : "—", e.dips ? `обычный уровень ${fmtN(Math.round(e.normal))} запросов в неделю` : "просадок нет")}
@@ -606,15 +631,27 @@
   }
   function drawTrend(container, A) {
     const tr = A.aggregates?.poe?.trends; if (!tr?.length) return; const [s1, s2, s3] = series();
+    const step = A.results?.poeInfo?.periods?.trendStep === "month" ? ["по месяцам", "в месяц"] : ["по неделям", "в неделю"]; // spec 032: шаг ряда назван, месячная точка не выдаётся за неделю
     const labels = tr.map((t) => t.date.slice(2));
     const line = (id, data, color, fmt, desc) => mkChart(container, id, { type: "line", desc, data: { labels, datasets: [{ data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, tension: .25 }] },
       options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => fmt(c.parsed.y) } } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { grid, ticks: { callback: fmt } } } } });
-    line("ch-sv", tr.map((t) => t.sv), s1, (v) => fmtN(v), "Что это: поисковый объём ниши по неделям (POE) — запросов в неделю. Просадки показывают сезонность.");
-    line("ch-top5", tr.map((t) => (isNum(t.top5Brand) ? t.top5Brand * 100 : null)), s2, (v) => fmtN(v, 0) + " %", "Что это: доля кликов топ-5 брендов по неделям (POE), в %. Рост — ниша концентрируется у лидеров.");
-    line("ch-pr", tr.map((t) => t.price), s3, (v) => fmtMoney(v, 0), "Что это: средняя цена товаров ниши по неделям (POE), в $.");
+    line("ch-sv", tr.map((t) => t.sv), s1, (v) => fmtN(v), `Что это: поисковый объём ниши ${step[0]} (Amazon) — запросов ${step[1]}. Просадки показывают сезонность.`);
+    line("ch-top5", tr.map((t) => (isNum(t.top5Brand) ? t.top5Brand * 100 : null)), s2, (v) => fmtN(v, 0) + " %", `Что это: доля кликов топ-5 брендов ${step[0]} (Amazon), в %. Рост — ниша концентрируется у лидеров.`);
+    line("ch-pr", tr.map((t) => t.price), s3, (v) => fmtMoney(v, 0), `Что это: средняя цена товаров ниши ${step[0]} (Amazon), в $.`);
   }
 
   function secStructure(A, R) {
+    // spec 032: у нового формата Amazon готовых значений нет — они выведены из месячных точек и помечены.
+    if (R.poeInfo?.format === 2) {
+      const S = R.poeInfo.stats || {};
+      const F2 = [["productCount", "Товары"], ["brandCount", "Бренды"], ["sellerCount", "Продавцы"], ["avgReviewCount", "Средн. отзывов"], ["avgRating", "Средн. рейтинг"], ["top5Brands", "Топ-5 брендов, click %"], ["top5Products", "Топ-5 продуктов, click %"], ["top20Products", "Топ-20 продуктов, click %"], ["avgPrice", "Средняя цена, $"]].filter(([k]) => S[k]);
+      if (!F2.length) return "";
+      const f2 = (k, v) => (!isNum(v) ? "—" : /^top/.test(k) ? fmtPct(v, 0) : k === "avgPrice" ? fmtMoney(v, 2) : fmtN(v, k === "avgRating" ? 2 : 0));
+      const d2 = (a, b) => (isNum(a) && isNum(b) && b !== 0 ? `<small class="muted">(${a > b ? "+" : ""}${fmtN(((a - b) / b) * 100)} %)</small>` : "");
+      return `<h2>Структура ниши: сейчас / квартал назад / год назад</h2><div class="tablewrap"><table><thead><tr><th>Показатель</th><th class="num">Сейчас</th><th class="num">Квартал назад</th><th class="num">Год назад</th></tr></thead><tbody>
+      ${F2.map(([k, n]) => `<tr><td>${n}</td><td class="num"><b>${f2(k, S[k].current)}</b></td><td class="num">${f2(k, S[k].qoq)} ${d2(S[k].current, S[k].qoq)}</td><td class="num">${f2(k, S[k].yoy)} ${d2(S[k].current, S[k].yoy)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted" style="font-size:.8rem">Выведено из месячных точек Amazon${R.poeInfo.merged ? " объединённого рынка" : ""}: «сейчас» — последний месяц, «квартал назад» и «год назад» — месяцы ровно на 3 и 12 раньше. Числа успешных запусков, доли рекламируемых товаров и наличия на складе новый формат Amazon не сообщает.</p>`;
+    }
     const lp = A.aggregates?.poe?.launchPotential; if (!lp) return "";
     const F = [["productCount", "Товары"], ["brandCount", "Бренды"], ["sellingPartnerCount", "Продавцы"], ["newProductsLaunchedT360", "Запусков за 360 дн"], ["successfulLaunchesT360", "Успешных запусков"], ["avgReviewCount", "Средн. отзывов"], ["avgReviewRating", "Средн. рейтинг"], ["sponsoredProductsPercentage", "Спонсорских, %"], ["top5BrandsClickShare", "Топ-5 брендов, click %"], ["top5ProductsClickShare", "Топ-5 продуктов, click %"], ["top20ProductsClickShare", "Топ-20 продуктов, click %"], ["avgProductPrice", "Средняя цена, $"], ["avgOOSRate", "OOS rate, %"], ["primeProductsPercentage", "Prime, %"]];
     const pct = (k) => /Percentage|ClickShare|OOSRate/.test(k);
@@ -923,7 +960,7 @@
         ${rc.ok ? tile("Нужная доля кликов", fmtPct(rc.requiredShare, 1), `под цель ${fmtN(rc.targetMonthly)} шт/мес · разброс ${fmtPct(rc.requiredLow, 1)}–${fmtPct(rc.requiredHigh, 1)}`, rc.status) : tile("Нужная доля кликов", "—", esc(rc.reason || ""))}
         ${rc.ok ? tile("Товаров с такой долей", `${fmtN(rc.productsWithShare)} из ${fmtN(rc.productsTotal)}`, `лидер ${fmtPct(rc.leaderShare, 1)}${isNum(rc.bestNewcomerShare) ? " · лучший новичок " + fmtPct(rc.bestNewcomerShare, 1) : ""}`) : ""}
         ${rc.ok ? tile("Оценка", REACH_LABEL[rc.status], esc(rc.note) + (isNum(rc.okUpToPerDay) ? ` · «достижимо» до ${fmtN(rc.okUpToPerDay, 1)} шт/день${isNum(rc.warnUpToPerDay) ? `, «на пределе» до ${fmtN(rc.warnUpToPerDay, 1)}` : ""}` : ""), rc.status) : ""}
-      </div>${per.fallbackT360 ? `<p class="muted" style="font-size:.8rem">У ${fmtN(per.fallbackT360)} товар(ов) нет доли кликов за 90 дней — взята годовая.</p>` : ""}`
+      </div>${(per.fallbackLong ?? per.fallbackT360) ? `<p class="muted" style="font-size:.8rem">У ${fmtN(per.fallbackLong ?? per.fallbackT360)} товар(ов) нет доли кликов за 90 дней — взята ${per.fallbackPeriod === "T180" ? "за 180 дней" : "годовая"}.</p>` : ""}`
       : `<div class="empty">Продажи на 1 % кликов не посчитаны: ${esc(per.reason || "нет данных")}.</div>`;
     const ex = co.excluded || {}; const exParts = [[ex.tooOld, "старше " + co.maxAgeMonths + " мес"], [ex.lowShare, "доля ниже равномерной"], [ex.tooYoung, "моложе " + co.minAgeMonths + " мес"], [ex.inherited, "унаследованные отзывы"], [ex.noDate, "нет даты"]].filter(([n]) => n).map(([n, l]) => `${fmtN(n)} — ${l}`);
     const revLabel = co.reviewsSource === "poe" ? "отзывов с текстом (POE)" : "всех оценок (Xray)";
@@ -1510,6 +1547,8 @@
     "Летаргия": "Доля отзывов, делённая на долю выручки. Ровно 1,00 — одно соответствует другому. Больше 2 у крупной марки — спящий гигант. У мелкой марки большое значение ничего не значит: чаще всего это мёртвый листинг.",
     "Топ-5 брендов": "Доля пяти крупнейших брендов вместе (1f). Меньше 45 % — рынок раздроблен, больше 65 % — поделён.",
     "SV ниши T360": "Сколько раз за последние 360 дней покупатели искали запросы этой ниши (данные Amazon POE).",
+    "SV ниши за год": "Сколько раз за год покупатели искали запросы этой ниши: сумма двенадцати последних месячных точек Amazon. Умножать число за 30 дней на 12 нельзя — вышел бы выдуманный год.",
+    "Слабых месяцев из 12": "Сколько из двенадцати последних месяцев спрос был ниже 70 % обычного. Не больше одного — ниша ровная, три и больше — сезонная. По месяцам судить грубее, чем по неделям.",
     "Товары / бренды": "Сколько товаров и брендов Amazon относит к нише.",
     "Спонсорских": "Доля товаров ниши, которые рекламируются. Выше 80 % — рекламная война, клики дорогие.",
     "Конверсия поиска": "Какая доля поисков заканчивается покупкой. Ниже 1 % — покупатели не находят то, что ищут: спрос не удовлетворён.",
@@ -1791,7 +1830,7 @@
         c.whiteSpace ? '<span class="chip ok" title="Объём выше медианы, но в тайтлах нет ни у кого — место, которое можно занять">белое пятно</span>' : "",
         k.sells ? `<span class="chip ok" title="${k.sellsSource === "cerebro" ? "Продажи ниши по этому запросу выше медианы: " + fmtN(k.sales) + " шт/мес по оценке Helium 10" : "Конверсия запроса в нише выше медианы — по нему покупают, а не только смотрят"}">сильный по продажам</span>` : "",
         k.buys ? '<span class="chip" title="По этому запросу в SQP есть покупки у НАС — так бывает только при аудите своего листинга">покупают у нас</span>' : k.trafficOnly ? '<span class="chip warn" title="Клики есть, покупок нет — такой трафик съедает бюджет">только трафик</span>' : ""].filter(Boolean).join(" ");
-      return `<tr><td>${c.phrase}${marks ? "<br>" + marks : ""}</td><td class="num">${fmtN(k.sv)}${k.svSource && k.svSource !== "cerebro" ? ` <small class="muted">${esc(k.svSource)}</small>` : ""}</td><td class="num">${isNum(k.sales) ? fmtN(k.sales) : "—"}</td><td class="num">${isNum(k.conv) ? fmtPct(k.conv, 1) : "—"}</td><td class="num">${isNum(k.clickShare) ? fmtPct(k.clickShare, 1) : "—"}</td><td class="num">${share(c.inTitle)}</td><td class="num">${share(c.inBullets)}</td><td class="num">${share(c.inSpecs)}</td></tr>`;
+      return `<tr><td>${c.phrase}${marks ? "<br>" + marks : ""}</td><td class="num">${fmtN(k.sv)}${k.svSource && k.svSource !== "cerebro" ? ` <small class="muted">${esc(k.svSource)}${k.svDerived ? " · средний месяц" : ""}</small>` : ""}</td><td class="num">${isNum(k.sales) ? fmtN(k.sales) : "—"}</td><td class="num">${isNum(k.conv) ? fmtPct(k.conv, 1) : "—"}</td><td class="num">${isNum(k.clickShare) ? fmtPct(k.clickShare, 1) : "—"}</td><td class="num">${share(c.inTitle)}</td><td class="num">${share(c.inBullets)}</td><td class="num">${share(c.inSpecs)}</td></tr>`;
     }).join("");
     return `<h2>Целевые ключи <span class="chip ${K.hasVolume ? "ok" : "warn"}">${fmtN(K.kept)} из ${fmtN(K.total)}</span></h2>
       ${K.note ? `<div class="notice">${esc(K.note)}</div>` : ""}

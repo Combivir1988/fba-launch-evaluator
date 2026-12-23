@@ -428,3 +428,6 @@ td.promo .chip { font-size: .72rem; padding: 0 .4rem; }
 .rv-ins h4 { margin: 0 0 .3rem; }
 .rv-texts[hidden], span.rv-texts[hidden] { display: none; }
 button.linklike { background: none; border: 0; padding: 0 .2rem; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline dotted; }
+
+/* spec 032: недостающая часть файла ниши в списке файлов */
+.warn-text { color: var(--warn); }

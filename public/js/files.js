@@ -1,7 +1,7 @@
 // Загрузка файлов: определение типа по заголовкам → парсеры shared/.
 import { parseXray, isXrayHeaders } from "/shared/parse-xray.js";
 import { parseCerebro, isCerebroHeaders } from "/shared/parse-cerebro.js";
-import { parsePoe, isPoeJson } from "/shared/parse-poe.js";
+import { parseAnyPoe, isAnyPoeJson } from "/shared/poe-any.js";
 import { parseSqp, isSqpHeaders } from "/shared/parse-sqp.js";
 
 function readText(file) {
@@ -20,9 +20,10 @@ export async function detectAndParse(file, ctx = {}) {
   const trimmed = text.trimStart();
   if (trimmed.startsWith("{")) {
     const obj = JSON.parse(trimmed);
-    if (isPoeJson(obj)) { const data = parsePoe(obj); return { kind: "poe", data, meta: { fileName: file.name, rows: data.asinMetrics.length, nicheId: data.meta.nicheId, nicheTitle: data.meta.nicheTitle, capturedAt: data.meta.capturedAt, lastUpdated: data.meta.lastUpdated, loadedAt: new Date().toISOString() } }; }
+    // spec 032: файл ниши Amazon принимается в обоих форматах — прежнем («ниша») и новом (Purchase Intent).
+    if (isAnyPoeJson(obj)) { const data = parseAnyPoe(obj); return { kind: "poe", data, meta: { fileName: file.name, format: data.format === 2 ? 2 : 1, rows: data.asinMetrics.length, nicheId: data.meta.nicheId, nicheTitle: data.meta.nicheTitle, capturedAt: data.meta.capturedAt, lastUpdated: data.meta.lastUpdated, loadedAt: new Date().toISOString() } }; }
     if (obj.type === "fba-launch-evaluator/analysis" || obj.type === "fba-launch-evaluator/history") return { kind: "import", data: obj, meta: { fileName: file.name } };
-    throw new Error(`${file.name}: JSON не распознан (ожидался POE schemaVersion 1 или экспорт приложения)`);
+    throw new Error(`${file.name}: JSON не распознан (ожидался файл ниши Amazon из расширения POE Analyzer или экспорт приложения)`);
   }
   // SQP: первая строка служебная `ASIN or Product=[...]`
   let body = text;

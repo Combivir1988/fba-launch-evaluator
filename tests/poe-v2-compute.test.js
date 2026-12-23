@@ -9,20 +9,8 @@ import { fixtureAnalysisV2, rawV2With } from "./helpers/fixture-analysis-v2.js";
 import { fixtureAnalysis } from "./helpers/fixture-analysis.js";
 import { buildAiPayload } from "../shared/ai-payload.js";
 import { buildTzPayload } from "../shared/tz-payload.js";
+import { yearlyNamed } from "./helpers/yearly-named.js";
 
-/** Все скалярные значения под ключами, в имени которых есть «T360». */
-export function yearlyNamed(obj) {
-  const hits = [];
-  const walk = (o, path) => {
-    if (Array.isArray(o)) o.forEach((x, i) => walk(x, `${path}[${i}]`));
-    else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) {
-      if (/T360/i.test(k) && v !== null && v !== undefined && typeof v !== "object") hits.push(`${path}.${k}=${v}`);
-      walk(v, `${path}.${k}`);
-    }
-  };
-  walk(obj, "");
-  return hits;
-}
 const notFinite = (obj) => { const hits = []; const walk = (o, p) => { if (typeof o === "number" && !Number.isFinite(o)) hits.push(p); else if (Array.isArray(o)) o.forEach((x, i) => walk(x, `${p}[${i}]`)); else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) walk(v, `${p}.${k}`); }; walk(obj, ""); return hits; };
 
 for (const withHelium of [false, true]) {

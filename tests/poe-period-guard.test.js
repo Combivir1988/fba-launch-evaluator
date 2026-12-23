@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 const DIR = new URL("../shared/", import.meta.url);
-// Кому разрешено знать имена полей: два разборщика, объединение ниш (оно собирает объект той же формы)
-// и сам слой доступа.
-const ALLOWED = new Set(["parse-poe.js", "parse-poe-v2.js", "merge-poe.js", "poe-view.js"]);
+// Кому разрешено знать имена полей: два разборщика, два модуля объединения ниш (они собирают объект
+// той же формы — в том числе пустой блок готовых показателей у нового формата) и сам слой доступа.
+const ALLOWED = new Set(["parse-poe.js", "parse-poe-v2.js", "merge-poe.js", "merge-poe-v2.js", "poe-view.js"]);
 const FORBIDDEN = /\b(clickShareT360|clickCountT360|svT360|convT360|growthT360Yoy|searchVolumeT360|searchVolumeGrowthT360|searchVolumeGrowthT90|returnRateT360|minUnitsT360|maxUnitsT360|launchPotential)\b/;
 
 /** Исходник без комментариев: слово в пояснении — не чтение поля (урок spec 021: сторож совпал с закомментированной строкой). */

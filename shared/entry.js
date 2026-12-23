@@ -6,7 +6,7 @@
 // Чистые функции: одинаково работают в браузере и в тестах. Когда данных мало — возвращают причину, а не оценку «на глаз».
 import { median, monthsSince } from "./num.js";
 import { mergedPoeNotes } from "./merge-poe.js";
-import { shareLong, shareRecent, shareLongPeriod } from "./poe-view.js";
+import { shareLong, shareRecent, shareLongPeriod, isV2, missingParts } from "./poe-view.js";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const num = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -195,7 +195,17 @@ export function clickWeightedPrice(poe, ctx = {}, th = { clickPriceGap: 0.15 }) 
 /** Особенности полей POE, о которые легко споткнуться. */
 export function poeDataNotes(xray, poe, th) {
   if (!poe) return [];
-  const notes = [
+  // spec 032: у нового формата Amazon (Purchase Intent) другие периоды и другой состав сведений —
+  // прежние пометки («средние за 360 дней») были бы неправдой.
+  const PART_NAME = { products: "списка товаров", metrics: "метрик ниши и поисковых запросов", trends: "трендов по месяцам", reviews: "тем отзывов" };
+  const v2notes = !isV2(poe) ? null : [
+    { id: "format", text: "Файл нового формата Amazon (Purchase Intent). Доли кликов товаров — за 180 дней, поисковые запросы — за 30 дней, тренды — по месяцам. Годовой объём поиска — сумма двенадцати месячных точек; объём запроса «в месяц» — число за 30 дней, приведённое к среднему месяцу года." },
+    { id: "absent", text: "Проданных единиц, доли возвратов, числа успешных запусков, доли рекламируемых товаров и текстовых выводов Amazon в новом формате нет. Это отсутствие данных, а не нули: долю возвратов введите в панели сами." },
+    ...missingParts(poe).map((k) => ({ id: "missing-" + k, text: `В файле нет ${PART_NAME[k] || k}: расширение эту часть не собрало. Соберите нишу ещё раз — при пакетном сборе расширение само открывает вкладку товаров. Разделы, которым нужна эта часть, пусты по этой причине, а не потому, что в нише ничего нет.` })),
+    { id: "launchDate", text: "Дата запуска у Amazon может быть датой всей вариации, а не конкретного ASIN. Возраст листинга берём из Xray (Creation Date), когда он загружен." },
+    { id: "avgPrice", text: "Цена товара — средняя за 180 дней, средняя цена ниши — за последний месяц; это не сегодняшние цены." },
+  ];
+  const notes = v2notes || [
     { id: "reviews", text: "Отзывы в POE — только отзывы с текстом; Xray считает все оценки. Для одного и того же товара в POE число будет меньше — это не ошибка." },
     { id: "launchDate", text: "Дата запуска в POE может быть датой всей вариации, а не конкретного ASIN. Возраст листинга берём из Xray (Creation Date), когда он загружен." },
     { id: "avgPrice", text: "Цена товара и средняя цена ниши в POE — средние за 360 дней, а не сегодняшние." },

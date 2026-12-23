@@ -2,8 +2,8 @@
 // В счёт «N из 8» идут только чёткие OK; warn (в т.ч. пограничная цена) не засчитывается.
 import { sum, median, relDelta, safeDiv } from "./num.js";
 import { poeRevenueProxy } from "./parse-poe.js";
-import { seasonality } from "./seasonality.js";
-import { isV2, readyStat, annualSvGrowth, monthlySvNote } from "./poe-view.js";
+import { seasonality, seasonalityMonthly } from "./seasonality.js";
+import { isV2, readyStat, annualSvGrowth, monthlySvNote, trendStep } from "./poe-view.js";
 
 const item = (o) => ({ value: null, unit: "", threshold: "", status: "na", source: null, note: "", ...o });
 const triage = (v, okFn, failFn) => (v === null || v === undefined || Number.isNaN(v) ? "na" : okFn(v) ? "ok" : failFn(v) ? "fail" : "warn");
@@ -16,6 +16,17 @@ function seasonNote(s) {
   const deep = Math.round(s.depth * 100);
   const head = `${s.downWeeks} нед. из ${s.weeks} (${pct} % истории) ниже обычного спроса, в среднем на ${deep} % ниже`;
   const when = s.monthsLabel ? `; самая длинная просадка ${s.longest} нед. — ${s.monthsLabel}` : "";
+  const many = s.dips > 1 ? `; просадок ${s.dips}` : "";
+  return head + when + many;
+}
+
+const monthWord = (n) => (n === 1 ? "месяц" : n >= 2 && n <= 4 ? "месяца" : "месяцев");
+/** То же для МЕСЯЧНОГО ряда (spec 032): длительность называется в месяцах, не в неделях. */
+function seasonNoteMonthly(s) {
+  if (!s.dips) return `${s.points} мес.: месяцев ниже обычного спроса нет (обычный уровень ${Math.round(s.normal).toLocaleString("ru-RU")} в месяц)`;
+  const deep = Math.round(s.depth * 100);
+  const head = `${s.downMonths} ${monthWord(s.downMonths)} из ${s.points} ниже обычного спроса, в среднем на ${deep} % ниже`;
+  const when = s.monthsLabel ? (s.downMonths === 1 ? ` — ${s.monthsLabel}` : `; самая длинная просадка ${s.longest} мес. — ${s.monthsLabel}`) : "";
   const many = s.dips > 1 ? `; просадок ${s.dips}` : "";
   return head + when + many;
 }
@@ -118,8 +129,23 @@ export function criterion1(p) {
   // Прежняя мера «лучшая неделя против худшей» брала неделю Чёрной пятницы за норму и объявляла
   // остальной год просадкой: ok 1 · warn 14 · fail 51 на 66 живых нишах.
   {
-    const it = item({ unit: "%", threshold: `ниже обычного спроса < ${Math.round(t.seasonDownOk * 100)} % года OK · > ${Math.round(t.seasonDownFail * 100)} % НЕ OK`, pct: true });
-    if (poe) {
+    // spec 032: у нового формата Amazon тренды месячные. Статус выносится по ЧИСЛУ слабых месяцев —
+    // недельное правило к месячному ряду не применяется, и наоборот.
+    const monthly = poe ? trendStep(poe) === "month" : false;
+    const it = item({ unit: "%", threshold: monthly
+      ? `слабых месяцев из ${t.seasonMonthlyPoints}: не больше ${t.seasonMonthlyOkMax} OK · ${t.seasonMonthlyFailMin} и больше НЕ OK`
+      : `ниже обычного спроса < ${Math.round(t.seasonDownOk * 100)} % года OK · > ${Math.round(t.seasonDownFail * 100)} % НЕ OK`, pct: true });
+    let sm = null;
+    if (poe && monthly) {
+      sm = seasonalityMonthly(poe.trends, { lowOf: t.seasonLowOf, points: t.seasonMonthlyPoints });
+      if (sm.reason === "short_history") { it.note = `недостаточно истории трендов (месячных точек ${sm.points}, нужно ${t.seasonMonthlyPoints}) — это не «НЕ OK»`; sm = null; }
+      else if (sm.reason === "no_demand") { it.note = "в ряду нет ненулевого спроса — сезонность считать не по чему"; sm = null; }
+      else {
+        it.value = sm.downShare; it.source = "poe";
+        it.extra = { step: "month", downMonths: sm.downMonths, points: sm.points, downShare: sm.downShare, dips: sm.dips, longest: sm.longest, depth: sm.depth, months: sm.months, monthsLabel: sm.monthsLabel, normal: sm.normal, lowOf: sm.lowOf };
+        it.note = seasonNoteMonthly(sm);
+      }
+    } else if (poe) {
       const s = seasonality(poe.trends, { lowOf: t.seasonLowOf, minRun: t.seasonMinRun, minWeeks: t.minTrendWeeks });
       if (s.reason === "short_history") it.note = `недостаточно истории трендов (меньше ${t.minTrendWeeks} недель) — это не «НЕ OK»`;
       else if (s.reason === "no_demand") it.note = "в ряду нет ненулевого спроса — сезонность считать не по чему";
@@ -129,7 +155,11 @@ export function criterion1(p) {
         it.note = seasonNote(s);
       }
     }
-    items["1g"] = finalize(it, mo["1g"], (v) => v < t.seasonDownOk, (v) => v > t.seasonDownFail);
+    // Ручной ввод — это доля года, и судится он по порогам долей, каким бы ни был шаг ряда.
+    const manual1g = mo["1g"] && mo["1g"].value !== null && mo["1g"].value !== undefined && mo["1g"].value !== "";
+    items["1g"] = sm && !manual1g
+      ? finalize(it, mo["1g"], () => sm.downMonths <= t.seasonMonthlyOkMax, () => sm.downMonths >= t.seasonMonthlyFailMin)
+      : finalize(it, mo["1g"], (v) => v < t.seasonDownOk, (v) => v > t.seasonDownFail);
   }
   // 1h — Успешность запусков + рост SV
   {

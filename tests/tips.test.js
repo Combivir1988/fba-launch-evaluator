@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { entryFixture } from "./helpers/entry-fixture.js";
+import { fixtureAnalysisV2 } from "./helpers/fixture-analysis-v2.js";
 import { fixtureAnalysis } from "./helpers/fixture-analysis.js";
 import { withConfig } from "./helpers/config-fixture.js";
 import { buildSnapshot, findEconomicsLeaks } from "../shared/share-snapshot.js";
@@ -67,6 +68,8 @@ test("FR-008: осиротевших пояснений нет — каждое 
   // spec 025: предлагаемая линейка показывает таблицы только там, где в выгрузке РАЗМЕЧЕНЫ вариации.
   // В entryFixture каждый товар стоит в своей карточке, поэтому для словаря линейки нужен этот вариант.
   const line = withConfig(fixtureAnalysis()); line.results = compute(line); variants.push(line);
+  // spec 032: подписи периодов нового формата Amazon («SV ниши за год», «Слабых месяцев из 12») рисуются только на файле этого формата.
+  variants.push(fixtureAnalysisV2());
   for (const a of variants) { const el = draw(a); tips = el.__w.FBARender.tips; for (const k of tips.used) used.add(k); }
   // spec 030: обобщение собранных отзывов рисуется ТОЛЬКО когда отзывы уже собраны, а это опции
   // рендера, а не поле анализа. Без этого варианта пояснения раздела выглядели бы осиротевшими,

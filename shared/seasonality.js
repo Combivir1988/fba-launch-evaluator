@@ -83,6 +83,35 @@ export function seasonality(trends, { lowOf = 0.7, minRun = 2, minWeeks = 8 } = 
   };
 }
 
+/**
+ * Сезонность МЕСЯЧНОГО ряда (spec 032): новый формат Amazon отдаёт тренды по месяцам.
+ *
+ * Недельное правило сюда механически не переносится. «Просадка не короче двух недель подряд» на месячных
+ * точках означала бы «не короче двух месяцев» — другое правило: на замере оно смягчило статус у 8 ниш из 60.
+ * Здесь просадкой считается уже ОДНА слабая точка — месяц длиннее двух недель, смысл правила тот же.
+ * Окно — ровно `points` последних точек; короче ряд не судим и до года не растягиваем.
+ *
+ * @param {Array<{date: string, sv: number|null}>} trends — месячные точки поискового объёма
+ * @param {{lowOf?: number, points?: number}} opts
+ */
+export function seasonalityMonthly(trends, { lowOf = 0.7, points = 12 } = {}) {
+  const all = (Array.isArray(trends) ? trends : []).filter((p) => isNum(p?.sv));
+  if (all.length < points) return { reason: "short_history", points: all.length, step: "month" };
+  const win = all.slice(-points), sv = win.map((p) => p.sv), normal = median(sv);
+  if (!isNum(normal) || normal <= 0) return { reason: "no_demand", points, step: "month" };
+
+  const low = sv.map((v) => v < normal * lowOf); // граница принадлежит норме, как и у недель
+  const dipsArr = [];
+  for (let i = 0; i < points;) { if (!low[i]) { i++; continue; } let j = i; while (j < points && low[j]) j++; dipsArr.push([i, j - 1]); i = j; }
+  const downMonths = dipsArr.reduce((s, [i, j]) => s + (j - i + 1), 0);
+  const longestDip = dipsArr.length ? dipsArr.reduce((b, x) => (x[1] - x[0] > b[1] - b[0] ? x : b)) : null;
+  let depth = 0;
+  if (downMonths) { let acc = 0; for (const [i, j] of dipsArr) for (let k = i; k <= j; k++) acc += (normal - sv[k]) / normal; depth = acc / downMonths; }
+  const months = longestDip ? [win[longestDip[0]].date.slice(5, 7), win[longestDip[1]].date.slice(5, 7)] : [];
+  return { step: "month", points, normal, lowOf, downMonths, downShare: downMonths / points, dips: dipsArr.length,
+    longest: longestDip ? longestDip[1] - longestDip[0] + 1 : 0, depth, months, monthsLabel: monthsLabel(months) };
+}
+
 /** Короткая фраза о периоде: «август» или «с июня по сентябрь». Пусто, если просадок нет. */
 export function monthsLabel(months) {
   if (!Array.isArray(months) || months.length !== 2) return "";

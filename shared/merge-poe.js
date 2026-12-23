@@ -6,7 +6,13 @@
 //  • запрос в нескольких нишах — один раз: объём поиска берётся один раз (это одни и те же поиски), доля кликов взвешивается так же, конверсия — максимальная;
 //  • счётные показатели складываются, средние взвешиваются по W, доли топ-брендов и топ-товаров пересчитываются по объединённому списку;
 //  • недельные тренды складываются только по неделям, которые есть во ВСЕХ нишах (иначе появились бы ложные провалы сезонности).
+import { mergePoeV2 } from "./merge-poe-v2.js";
+
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+/** Формат объекта ниши: 2 — новый формат Amazon (Purchase Intent), 1 — прежний. */
+const fmt = (p) => (p?.format === 2 ? 2 : 1);
+/** Текст отказа при попытке соединить ниши разных форматов (spec 032, FR-021). */
+export const FORMAT_MISMATCH_TEXT = "В этом анализе уже лежит файл ниши другого формата Amazon. Прежний формат считает показатели за 360 дней, новый (Purchase Intent) — за 30, 90 и 180: сложить их нельзя, получилось бы число без смысла. Создайте для этого файла отдельный анализ.";
 const up = (s) => String(s || "").toUpperCase();
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 // Замер 2026-11-14 на живых данных: ниша стоит ~22 КБ сжатых и ~136 КБ сырых.
@@ -28,7 +34,12 @@ export const poePartKey = (poe) => String(poe?.meta?.nicheId || norm(poe?.meta?.
 
 /** Добавить нишу к списку: та же ниша обновляется (остаётся более свежая по порядку загрузки), новая — добавляется. → { parts, action: "added"|"updated" } */
 export function upsertPoePart(parts, poe) {
-  const key = poePartKey(poe), list = [...(parts || [])]; const i = list.findIndex((p) => poePartKey(p) === key && key);
+  const key = poePartKey(poe), list = [...(parts || [])];
+  // spec 032: ниши разных форматов в одном анализе не объединяются. Правило стоит ЗДЕСЬ, в ядре, а не в
+  // интерфейсе: импорт JSON и восстановление версии обошли бы проверку, стоящую только у кнопки загрузки.
+  // При отказе состав не меняется — возвращается тот же список.
+  if (list.some((p) => fmt(p) !== fmt(poe))) return { parts: list, action: "rejected", reason: "format_mismatch", message: FORMAT_MISMATCH_TEXT };
+  const i = list.findIndex((p) => poePartKey(p) === key && key);
   if (i >= 0) { list[i] = poe; return { parts: list, action: "updated" }; }
   if (list.length >= MAX_POE_PARTS) throw new Error(`В одном анализе можно объединить не больше ${MAX_POE_PARTS} ниш POE`);
   list.push(poe); return { parts: list, action: "added" };
@@ -52,6 +63,9 @@ export function mergePoe(parts) {
   const list = (parts || []).filter(Boolean);
   if (!list.length) return null;
   if (list.length === 1) return list[0];
+  // spec 032: разные форматы не складываются; новый формат объединяется своим модулем на полях своего периода.
+  if (new Set(list.map(fmt)).size > 1) throw new Error(FORMAT_MISMATCH_TEXT);
+  if (fmt(list[0]) === 2) return mergePoeV2(list, poePartKey);
   const { w, basis } = weights(list); const W = w.reduce((a, b) => a + b, 0); const share = (i) => w[i] / W;
   const primary = w.indexOf(Math.max(...w));
 
@@ -132,8 +146,10 @@ export function mergedPoeNotes(poe) {
   const pc = (v) => Math.round(v * 100) + " %"; const notes = [];
   notes.push({ id: "merged", text: `POE объединён из ${m.count} ниш: ${m.niches.map((n) => `«${n.title}» — ${n.asins} товаров, ${pc(n.weight)} ${m.weightBasis === "clicks" ? "кликов" : m.weightBasis === "searchVolume" ? "объёма поиска" : "(веса равные)"}`).join("; ")}. Товары и запросы учтены по одному разу: клики сложены, доли кликов пересчитаны от общего числа кликов, объём поиска общего запроса взят один раз.` });
   if (m.overlapAsins || m.overlapTerms) notes.push({ id: "mergedOverlap", text: `Общих товаров в нишах: ${m.overlapAsins} из ${m.asinsTotal}, общих запросов: ${m.overlapTerms} из ${m.termsTotal}. Клики общих товаров по общим запросам могут быть учтены дважды — разделить их по данным POE нельзя, поэтому доли таких товаров слегка завышены.` });
-  notes.push({ id: "mergedApprox", text: `Сложены: число товаров, брендов, продавцов, запусков и успешных запусков, оценка проданных штук (при общих товарах это верхняя оценка). Взвешены по весу ниш: средние отзывы, рейтинг, цена, доля спонсорских, отсутствие в наличии, возвраты, темы отзывов. Доли топ-брендов и топ-товаров пересчитаны по объединённому списку; их значения «квартал / год назад» не показываются. Выводы Amazon (Insights) — из ниши «${m.insightsFrom}».` });
-  notes.push({ id: "mergedTrends", text: m.trendsFrom === "common" ? `Недельные тренды сложены по ${m.commonWeeks} неделям, которые есть во всех нишах.` : `Общих недель в трендах ниш мало (${m.commonWeeks}) — сезонность взята по самой крупной нише.` });
+  if (m.step === "month") notes.push({ id: "mergedApprox", text: "Сложены: число товаров, марок, продавцов и новых товаров по месяцам. Взвешены по весу ниш: средняя цена, средние отзывы и рейтинг, темы отзывов и возвратов. Доли топ-марок и топ-товаров по месяцам взвешены по объёму поиска ниш — это приближение, а не пересчёт по объединённому списку товаров." });
+  else notes.push({ id: "mergedApprox", text: `Сложены: число товаров, брендов, продавцов, запусков и успешных запусков, оценка проданных штук (при общих товарах это верхняя оценка). Взвешены по весу ниш: средние отзывы, рейтинг, цена, доля спонсорских, отсутствие в наличии, возвраты, темы отзывов. Доли топ-брендов и топ-товаров пересчитаны по объединённому списку; их значения «квартал / год назад» не показываются. Выводы Amazon (Insights) — из ниши «${m.insightsFrom}».` });
+  if (m.step === "month") notes.push({ id: "mergedTrends", text: m.trendsFrom === "common" ? `Месячные тренды сложены по ${m.commonWeeks} месяцам, которые есть во всех нишах; годовой объём поиска посчитан по объединённому ряду и уменьшен в той же доле, что и объём за 30 дней из-за общих запросов.` : `Общих месяцев в трендах ниш мало (${m.commonWeeks}) — сезонность взята по самой крупной нише.` });
+  else notes.push({ id: "mergedTrends", text: m.trendsFrom === "common" ? `Недельные тренды сложены по ${m.commonWeeks} неделям, которые есть во всех нишах.` : `Общих недель в трендах ниш мало (${m.commonWeeks}) — сезонность взята по самой крупной нише.` });
   if (m.capturedSpreadDays > 30) notes.push({ id: "mergedDates", text: `Файлы ниш сняты с разницей ${m.capturedSpreadDays} дн. — возраст листингов считается от самой поздней даты.` });
   if (m.weightBasis !== "clicks") notes.push({ id: "mergedWeights", text: m.weightBasis === "searchVolume" ? "Не у всех ниш есть счётчики кликов по товарам — веса ниш взяты по объёму поиска." : "Нет ни кликов, ни объёма поиска по нишам — веса ниш равные." });
   return notes;
